@@ -1,0 +1,29 @@
+<Window x:Class="Inkstone.Desktop.NewProjectWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="新建小说" Width="460" Height="390" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="White">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="76" /><RowDefinition Height="*" /><RowDefinition Height="64" /></Grid.RowDefinitions>
+        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,0">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="新建小说" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Margin="0,4,0,0" Text="创建一部独立管理章节、大纲和审校记录的作品" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="1" Margin="20,18">
+            <TextBlock Text="小说名称" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+            <TextBox x:Name="TitleBox" Margin="0,7,0,14" Style="{StaticResource FieldTextBox}" MaxLength="60" />
+            <TextBlock Text="故事核心（可稍后填写）" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+            <TextBox x:Name="PremiseBox" Margin="0,7,0,0" Height="92" Style="{StaticResource FieldTextBox}" MaxLength="300"
+                     AcceptsReturn="True" TextWrapping="Wrap" />
+            <TextBlock x:Name="ValidationText" Margin="0,10,0,0" Foreground="{StaticResource AccentBrush}" FontSize="10" />
+        </StackPanel>
+        <Border Grid.Row="2" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" />
+                <Button Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="创建小说" IsDefault="True" Click="Create_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

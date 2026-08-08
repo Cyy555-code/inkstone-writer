@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Inkstone.Mobile.DeviceSyncPage"
+    x:Name="RootPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:Inkstone.Mobile.ViewModels"
+    x:DataType="viewModels:DeviceSyncViewModel"
+    BackgroundColor="{StaticResource CanvasColor}">
+
+    <Grid RowDefinitions="Auto,*">
+        <Border
+            Grid.Row="0"
+            Margin="14,8,14,4"
+            Padding="8,6"
+            HeightRequest="60"
+            BackgroundColor="{StaticResource PaperColor}"
+            Stroke="{StaticResource LineColor}"
+            StrokeThickness="1">
+            <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+            <Grid ColumnDefinitions="42,*,Auto" ColumnSpacing="8">
+                <ImageButton
+                    Source="icon_back.svg"
+                    Style="{StaticResource CompactImageButtonStyle}"
+                    Clicked="OnBackClicked"
+                    SemanticProperties.Description="返回" />
+                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                    <Label Text="设备同步" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Label Text="同步包 · 修订记录" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                </VerticalStackLayout>
+                <ActivityIndicator
+                    Grid.Column="2"
+                    WidthRequest="22"
+                    HeightRequest="22"
+                    Margin="8,0"
+                    IsRunning="{Binding IsBusy}"
+                    IsVisible="{Binding IsBusy}"
+                    Color="{StaticResource TealColor}" />
+            </Grid>
+        </Border>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="20,16,20,28" Spacing="12">
+                <Label Text="本机书库" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                <Border Padding="14,12" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                    <Grid ColumnDefinitions="42,*" ColumnSpacing="11">
+                        <Image Source="icon_library.svg" WidthRequest="25" HeightRequest="25" HorizontalOptions="Center" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2">
+                            <Label Text="{Binding LocalLibrarySummary}" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                            <Label Text="{Binding LocalWorkspaceSummary}" FontSize="9" TextColor="{StaticResource InkFaintColor}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="9">
+                    <Button
+                        Text="生成同步包"
+                        ImageSource="icon_save_teal.svg"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding ExportPackageCommand}"
+                        IsEnabled="{Binding CanRun}" />
+                    <Button
+                        Grid.Column="1"
+                        Text="选择同步包"
+                        ImageSource="icon_library.svg"
+                        Style="{StaticResource TealButtonStyle}"
+                        Command="{Binding SelectPackageCommand}"
+                        IsEnabled="{Binding CanRun}" />
+                </Grid>
+
+                <VerticalStackLayout Spacing="9" IsVisible="{Binding HasSelectedPackage}">
+                    <BoxView Margin="0,5,0,1" HeightRequest="1" Color="{StaticResource LineColor}" />
+                    <Label Text="同步包预览" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Border Padding="14,12" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                        <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="8" ColumnSpacing="12">
+                            <Label Text="来源" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                            <Label Grid.Column="1" Text="{Binding PackageSource}" FontSize="11" TextColor="{StaticResource InkColor}" HorizontalTextAlignment="End" />
+                            <Label Grid.Row="1" Text="生成时间" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                            <Label Grid.Row="1" Grid.Column="1" Text="{Binding PackageCreatedAt}" FontSize="11" TextColor="{StaticResource InkColor}" HorizontalTextAlignment="End" />
+                            <Label Grid.Row="2" Text="内容" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                            <Label Grid.Row="2" Grid.Column="1" Text="{Binding PackageContentSummary}" FontSize="11" TextColor="{StaticResource InkColor}" HorizontalTextAlignment="End" />
+                            <Label Grid.Row="3" Text="预判" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                            <Label Grid.Row="3" Grid.Column="1" Text="{Binding PackagePrediction}" FontSize="10" TextColor="{StaticResource TealColor}" HorizontalTextAlignment="End" LineBreakMode="WordWrap" />
+                        </Grid>
+                    </Border>
+                    <Button
+                        Text="{Binding PackageActionText}"
+                        Style="{StaticResource TealButtonStyle}"
+                        Command="{Binding ApplyPackageCommand}"
+                        IsEnabled="{Binding CanApplyPackage}" />
+                </VerticalStackLayout>
+
+                <Border
+                    Padding="12,10"
+                    BackgroundColor="{StaticResource TealSoftColor}"
+                    Stroke="{StaticResource TealColor}"
+                    StrokeThickness="1"
+                    IsVisible="{Binding HasStatus}">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                    <Label Text="{Binding StatusMessage}" FontSize="11" TextColor="{StaticResource TealColor}" LineBreakMode="WordWrap">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding HasError}" Value="True">
+                                <Setter Property="TextColor" Value="{StaticResource AccentColor}" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding HasError}" Value="True">
+                            <Setter Property="BackgroundColor" Value="{StaticResource AccentSoftColor}" />
+                            <Setter Property="Stroke" Value="{StaticResource AccentColor}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>

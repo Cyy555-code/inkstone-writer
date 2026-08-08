@@ -1,0 +1,23 @@
+<Window x:Class="Inkstone.Desktop.PublicationPreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="出版预览" Width="1060" Height="780" MinWidth="860" MinHeight="650"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="#E8EBE8">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="70" /><RowDefinition Height="*" /><RowDefinition Height="42" /></Grid.RowDefinitions>
+        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+            <Grid>
+                <StackPanel VerticalAlignment="Center"><TextBlock Text="出版预览" FontSize="19" FontWeight="SemiBold" /><TextBlock x:Name="PreviewMetaText" Margin="0,4,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" /></StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Height="36" Padding="13,0" Style="{StaticResource SecondaryButton}" Click="Print_Click"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE749;" Margin="0,0,7,0" /><TextBlock Text="打印" /></StackPanel></Button>
+                    <Button Margin="8,0,0,0" Height="36" Padding="14,0" Style="{StaticResource PrimaryButton}" Click="ExportPdf_Click"><StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE896;" Margin="0,0,7,0" /><TextBlock Text="导出 PDF" /></StackPanel></Button>
+                    <Button Margin="8,0,0,0" Width="36" Height="36" Padding="0" Style="{StaticResource IconButton}" ToolTip="关闭" IsCancel="True"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE711;" /></Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <FlowDocumentPageViewer x:Name="DocumentViewer" Grid.Row="1" Margin="20" Background="#DDE1DD" Zoom="86" MaxZoom="160" MinZoom="45" />
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,0">
+            <Grid><TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{StaticResource InkFaintBrush}" FontSize="9" /><TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Text="A4 · 中文出版排版" Foreground="{StaticResource InkFaintBrush}" FontSize="9" /></Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,15 @@
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+.dotnet-home/
+.nuget-packages/
+.vs/
+*.user
+**/bin/
+**/obj/
+dist/
+artifacts/
+output/
+tmp/

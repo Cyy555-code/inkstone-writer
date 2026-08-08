@@ -1,0 +1,35 @@
+<Window x:Class="Inkstone.Desktop.OutlinePromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI 规划大纲" Width="480" Height="500" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="White">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="80" /><RowDefinition Height="*" /><RowDefinition Height="64" /></Grid.RowDefinitions>
+        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,0">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="AI 规划大纲" FontSize="18" FontWeight="SemiBold" />
+                <TextBlock Margin="0,4,0,0" Text="根据故事核心生成可继续编辑的四幕结构" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+            </StackPanel>
+        </Border>
+        <StackPanel Grid.Row="1" Margin="20,18">
+            <TextBlock Text="类型与气质" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+            <TextBox x:Name="GenreBox" Margin="0,7,0,15" Style="{StaticResource FieldTextBox}" MaxLength="80" ToolTip="例如：近未来悬疑，克制冷峻" />
+            <TextBlock Text="希望保留的设定" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+            <TextBox x:Name="ConstraintsBox" Margin="0,7,0,0" Height="105" Style="{StaticResource FieldTextBox}" MaxLength="400" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="必需角色、关键场景、结局倾向" />
+            <TextBlock Margin="0,15,0,0" Text="写入方式" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+            <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                <RadioButton x:Name="AppendModeRadio" Content="追加到现有大纲" IsChecked="True" GroupName="OutlineMode" />
+                <RadioButton x:Name="ReplaceModeRadio" Margin="22,0,0,0" Content="替换现有大纲" GroupName="OutlineMode" />
+            </StackPanel>
+            <Border Margin="0,14,0,0" Padding="10" Background="{StaticResource TealSoftBrush}" CornerRadius="5">
+                <TextBlock Text="替换模式会在确认后创建安全版本；生成结果仍可逐项编辑、排序和关联章节。" Foreground="{StaticResource TealBrush}" FontSize="9" TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+        <Border Grid.Row="2" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" />
+                <Button Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="开始生成" IsDefault="True" Click="Generate_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

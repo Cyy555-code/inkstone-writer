@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Inkstone.Mobile.AiSettingsPage"
+    x:Name="RootPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Inkstone.Mobile.Controls"
+    xmlns:viewModels="clr-namespace:Inkstone.Mobile.ViewModels"
+    x:DataType="viewModels:AiSettingsViewModel"
+    BackgroundColor="{StaticResource CanvasColor}">
+
+    <Grid x:Name="PageRoot">
+    <Grid x:Name="SettingsContent" Margin="0,0,0,72" RowDefinitions="Auto,*,Auto">
+        <Border
+            Grid.Row="0"
+            Margin="14,8,14,4"
+            Padding="14,6"
+            HeightRequest="64"
+            BackgroundColor="{StaticResource PaperColor}"
+            Stroke="{StaticResource LineColor}"
+            StrokeThickness="1">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="18" />
+            </Border.StrokeShape>
+            <Border.Shadow>
+                <Shadow Brush="#1E000000" Offset="0,3" Radius="12" Opacity="0.18" />
+            </Border.Shadow>
+            <Grid ColumnDefinitions="*,Auto">
+                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                    <Label
+                        Text="设置"
+                        FontSize="18"
+                        FontAttributes="Bold"
+                        TextColor="{StaticResource InkColor}" />
+                    <Label
+                        Text="写作体验 · AI 服务 · 应用更新"
+                        FontSize="9"
+                        TextColor="{StaticResource InkFaintColor}" />
+                </VerticalStackLayout>
+                <Label
+                    Grid.Column="1"
+                    Text="{Binding ConfigurationState}"
+                    FontSize="10"
+                    TextColor="{StaticResource TealColor}"
+                    VerticalTextAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="20,16,20,20" Spacing="8">
+                <Border
+                    Margin="0,0,0,8"
+                    Padding="12,10"
+                    BackgroundColor="{StaticResource PaperSoftColor}"
+                    Stroke="{StaticResource LineColor}"
+                    StrokeThickness="1">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnProfileTapped" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="42,*,20" ColumnSpacing="11">
+                        <Border WidthRequest="38" HeightRequest="38" BackgroundColor="{StaticResource TealSoftColor}" Stroke="{StaticResource TealColor}" StrokeThickness="1">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                            <Label Text="{Binding ProfileInitial}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TealColor}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        </Border>
+                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                            <Label Text="{Binding ProfileName}" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" LineBreakMode="TailTruncation" />
+                            <Label Text="用户主页 · 修改本地身份" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                        </VerticalStackLayout>
+                        <Image Grid.Column="2" WidthRequest="18" HeightRequest="18" Source="icon_forward.svg" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Border
+                    Margin="0,0,0,8"
+                    Padding="12,10"
+                    BackgroundColor="{StaticResource PaperSoftColor}"
+                    Stroke="{StaticResource LineColor}"
+                    StrokeThickness="1">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnDeviceSyncTapped" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="42,*,20" ColumnSpacing="11">
+                        <Image Source="icon_library.svg" WidthRequest="24" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                            <Label Text="设备同步" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                            <Label Text="生成、预览或应用同步包" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                        </VerticalStackLayout>
+                        <Image Grid.Column="2" WidthRequest="18" HeightRequest="18" Source="icon_forward.svg" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Border
+                    Margin="0,0,0,8"
+                    Padding="12,10"
+                    BackgroundColor="{StaticResource PaperSoftColor}"
+                    Stroke="{StaticResource LineColor}"
+                    StrokeThickness="1">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnUpdateTapped" /></Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="42,*,20" ColumnSpacing="11">
+                        <Image Source="icon_info.svg" WidthRequest="24" HeightRequest="24" HorizontalOptions="Center" VerticalOptions="Center" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                            <Label Text="应用更新" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                            <Label Text="{Binding AppVersionSummary}" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                        </VerticalStackLayout>
+                        <Image Grid.Column="2" WidthRequest="18" HeightRequest="18" Source="icon_forward.svg" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Grid Margin="0,4,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="写作目标" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                        <Label Text="{Binding TodayWritingSummary}" FontSize="10" TextColor="{StaticResource TealColor}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="1" Text="{Binding WritingStreakSummary}" FontSize="9" TextColor="{StaticResource InkFaintColor}" VerticalTextAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="*,118" ColumnSpacing="10">
+                    <Label Text="每日目标字数" FontSize="12" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                    <Entry
+                        Grid.Column="1"
+                        Text="{Binding DailyGoalText, Mode=TwoWay}"
+                        Keyboard="Numeric"
+                        MaxLength="6"
+                        HorizontalTextAlignment="Center"
+                        Style="{StaticResource FieldEntryStyle}" />
+                </Grid>
+
+                <BoxView Margin="0,10,0,2" HeightRequest="1" Color="{StaticResource LineColor}" />
+                <Label Text="编辑体验" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="正文字号" FontSize="12" TextColor="{StaticResource InkSoftColor}" />
+                    <Label Grid.Column="1" Text="{Binding EditorFontSize, StringFormat='{0:0} pt'}" FontSize="10" TextColor="{StaticResource TealColor}" />
+                </Grid>
+                <Slider
+                    Minimum="13"
+                    Maximum="26"
+                    Value="{Binding EditorFontSize, Mode=TwoWay}"
+                    MinimumTrackColor="{StaticResource TealColor}"
+                    MaximumTrackColor="{StaticResource LineColor}"
+                    ThumbColor="{StaticResource TealColor}" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="正文行距" FontSize="12" TextColor="{StaticResource InkSoftColor}" />
+                    <Label Grid.Column="1" Text="{Binding EditorLineHeight, StringFormat='{0:0} pt'}" FontSize="10" TextColor="{StaticResource TealColor}" />
+                </Grid>
+                <Slider
+                    Minimum="22"
+                    Maximum="52"
+                    Value="{Binding EditorLineHeight, Mode=TwoWay}"
+                    MinimumTrackColor="{StaticResource TealColor}"
+                    MaximumTrackColor="{StaticResource LineColor}"
+                    ThumbColor="{StaticResource TealColor}" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="1">
+                        <Label Text="正文宽度" FontSize="12" TextColor="{StaticResource InkSoftColor}" />
+                        <Label Text="在横屏、平板和折叠屏上限制阅读行长" FontSize="8" TextColor="{StaticResource InkFaintColor}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="1" Text="{Binding EditorContentWidth, StringFormat='{0:0} dp'}" FontSize="10" TextColor="{StaticResource TealColor}" VerticalTextAlignment="Center" />
+                </Grid>
+                <Slider
+                    Minimum="560"
+                    Maximum="980"
+                    Value="{Binding EditorContentWidth, Mode=TwoWay}"
+                    MinimumTrackColor="{StaticResource TealColor}"
+                    MaximumTrackColor="{StaticResource LineColor}"
+                    ThumbColor="{StaticResource TealColor}" />
+                <Grid ColumnDefinitions="*,Auto" Padding="0,3">
+                    <VerticalStackLayout Spacing="1">
+                        <Label Text="打字机模式" FontSize="12" TextColor="{StaticResource InkSoftColor}" />
+                        <Label Text="输入时让当前行保持在编辑区中部" FontSize="8" TextColor="{StaticResource InkFaintColor}" />
+                    </VerticalStackLayout>
+                    <Switch Grid.Column="1" IsToggled="{Binding TypewriterMode, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" Padding="0,3">
+                    <VerticalStackLayout Spacing="1">
+                        <Label Text="回车自动空两格" FontSize="12" TextColor="{StaticResource InkSoftColor}" />
+                        <Label Text="新段落自动插入两个全角空格" FontSize="8" TextColor="{StaticResource InkFaintColor}" />
+                    </VerticalStackLayout>
+                    <Switch Grid.Column="1" IsToggled="{Binding AutoIndentNewParagraph, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                </Grid>
+
+                <BoxView Margin="0,10,0,2" HeightRequest="1" Color="{StaticResource LineColor}" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="AI 用量" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                        <Label Text="{Binding UsageModelSummary}" FontSize="8" TextColor="{StaticResource InkFaintColor}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="1" Text="本机统计" FontSize="9" TextColor="{StaticResource TealColor}" VerticalTextAlignment="Center" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                    <VerticalStackLayout Padding="10,8" Spacing="2" BackgroundColor="{StaticResource PaperSoftColor}">
+                        <Label Text="今日" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                        <Label Text="{Binding TodayTokenSummary}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                        <Label Text="{Binding TodayRequestSummary}" FontSize="8" TextColor="{StaticResource InkSoftColor}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Column="1" Padding="10,8" Spacing="2" BackgroundColor="{StaticResource PaperSoftColor}">
+                        <Label Text="累计" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                        <Label Text="{Binding TotalTokenSummary}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                        <Label Text="{Binding TotalRequestSummary}" FontSize="8" TextColor="{StaticResource InkSoftColor}" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="1" Padding="10,8" Spacing="2" BackgroundColor="{StaticResource TealSoftColor}">
+                        <Label Text="今日费用" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                        <Label Text="{Binding TodayCostSummary}" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TealColor}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="1" Padding="10,8" Spacing="2" BackgroundColor="{StaticResource TealSoftColor}">
+                        <Label Text="累计费用" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                        <Label Text="{Binding TotalCostSummary}" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TealColor}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </Grid>
+
+                <BoxView Margin="0,10,0,2" HeightRequest="1" Color="{StaticResource LineColor}" />
+                <Label Text="AI 服务" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+
+                <Label Text="服务商" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource InkSoftColor}" />
+                <Picker
+                    ItemsSource="{Binding ProviderChoices}"
+                    ItemDisplayBinding="{Binding Label}"
+                    SelectedItem="{Binding SelectedProvider, Mode=TwoWay}"
+                    Style="{StaticResource FieldPickerStyle}"
+                    IsEnabled="{Binding CanRun}" />
+
+                <Label Margin="0,8,0,0" Text="API 地址" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource InkSoftColor}" />
+                <Entry
+                    Text="{Binding BaseUrl, Mode=TwoWay}"
+                    Placeholder="https://api.example.com/v1"
+                    Keyboard="Url"
+                    Style="{StaticResource FieldEntryStyle}"
+                    IsEnabled="{Binding CanRun}" />
+
+                <Label Margin="0,8,0,0" Text="API 密钥" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource InkSoftColor}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Entry
+                        Text="{Binding ApiKey, Mode=TwoWay}"
+                        Placeholder="输入 API Key"
+                        IsPassword="True"
+                        Style="{StaticResource FieldEntryStyle}"
+                        IsEnabled="{Binding CanRun}" />
+                    <Button
+                        Grid.Column="1"
+                        Text="清除"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding ClearKeyCommand}"
+                        IsVisible="{Binding HasStoredKey}"
+                        IsEnabled="{Binding CanRun}" />
+                </Grid>
+
+                <Label Margin="0,8,0,0" Text="模型名称" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource InkSoftColor}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Entry
+                        Text="{Binding Model, Mode=TwoWay}"
+                        Placeholder="模型名称"
+                        Style="{StaticResource FieldEntryStyle}"
+                        IsEnabled="{Binding CanRun}" />
+                    <Button
+                        Grid.Column="1"
+                        Text="检测模型"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding DetectModelsCommand}"
+                        IsEnabled="{Binding CanRun}" />
+                </Grid>
+
+                <CollectionView
+                    Margin="0,2,0,0"
+                    ItemsSource="{Binding AvailableModels}"
+                    HeightRequest="46"
+                    SelectionMode="None"
+                    IsVisible="{Binding HasModels}">
+                    <CollectionView.ItemsLayout>
+                        <LinearItemsLayout Orientation="Horizontal" ItemSpacing="7" />
+                    </CollectionView.ItemsLayout>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:AiModelOption">
+                            <Button
+                                Text="{Binding Name}"
+                                Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.SelectModelCommand}"
+                                CommandParameter="{Binding .}" />
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <BoxView Margin="0,10,0,2" HeightRequest="1" Color="{StaticResource LineColor}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="定时 AI 审校" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" VerticalTextAlignment="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding AutoReviewEnabled, Mode=TwoWay}" OnColor="{StaticResource TealColor}" IsEnabled="{Binding CanRun}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Entry
+                        Text="{Binding AutoReviewIntervalText, Mode=TwoWay}"
+                        Placeholder="30"
+                        Keyboard="Numeric"
+                        Style="{StaticResource FieldEntryStyle}"
+                        IsEnabled="{Binding CanRun}" />
+                    <Label Grid.Column="1" Text="分钟" FontSize="11" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                </Grid>
+
+                <Border
+                    Margin="0,10,0,0"
+                    Padding="12,10"
+                    Stroke="{StaticResource LineColor}"
+                    StrokeThickness="1"
+                    BackgroundColor="{StaticResource TealSoftColor}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="6" />
+                    </Border.StrokeShape>
+                    <Label
+                        Text="API 密钥仅保存在此设备的 Android 安全存储中。"
+                        FontSize="11"
+                        TextColor="{StaticResource TealColor}"
+                        LineBreakMode="WordWrap" />
+                </Border>
+
+                <Border
+                    Margin="0,2,0,0"
+                    Padding="12,10"
+                    Stroke="{StaticResource TealColor}"
+                    StrokeThickness="1"
+                    BackgroundColor="{StaticResource TealSoftColor}"
+                    IsVisible="{Binding HasStatus}">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="6" />
+                    </Border.StrokeShape>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                        <ActivityIndicator
+                            IsRunning="{Binding IsBusy}"
+                            IsVisible="{Binding IsBusy}"
+                            Color="{StaticResource WarmColor}"
+                            WidthRequest="18"
+                            HeightRequest="18" />
+                        <Label
+                            Grid.Column="1"
+                            Text="{Binding StatusMessage}"
+                            FontSize="11"
+                            TextColor="{StaticResource TealColor}"
+                            LineBreakMode="WordWrap">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsBusy}" Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource WarmColor}" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="Label" Binding="{Binding HasError}" Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource AccentColor}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Grid>
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding IsBusy}" Value="True">
+                            <Setter Property="Stroke" Value="{StaticResource WarmColor}" />
+                            <Setter Property="BackgroundColor" Value="{StaticResource WarmSoftColor}" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Border" Binding="{Binding HasError}" Value="True">
+                            <Setter Property="Stroke" Value="{StaticResource AccentColor}" />
+                            <Setter Property="BackgroundColor" Value="{StaticResource AccentSoftColor}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid
+            Grid.Row="2"
+            Padding="14,10,14,12"
+            ColumnDefinitions="*,*"
+            ColumnSpacing="9"
+            BackgroundColor="{StaticResource PaperColor}">
+            <Button
+                Text="测试连接"
+                Style="{StaticResource SecondaryButtonStyle}"
+                Command="{Binding TestConnectionCommand}"
+                IsEnabled="{Binding CanRun}" />
+            <Button
+                Grid.Column="1"
+                Text="保存设置"
+                Style="{StaticResource TealButtonStyle}"
+                Command="{Binding SaveCommand}"
+                IsEnabled="{Binding CanRun}" />
+        </Grid>
+    </Grid>
+    <controls:FloatingTabBar
+        x:Name="FloatingNavigation"
+        ActiveRoute="settings"
+        VerticalOptions="End" />
+    </Grid>
+</ContentPage>

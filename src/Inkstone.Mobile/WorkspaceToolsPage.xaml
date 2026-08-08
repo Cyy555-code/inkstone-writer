@@ -1,0 +1,399 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Inkstone.Mobile.WorkspaceToolsPage"
+    x:Name="RootPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:Inkstone.Mobile.ViewModels"
+    x:DataType="viewModels:WorkspaceToolsViewModel"
+    BackgroundColor="{StaticResource CanvasColor}">
+
+    <Grid x:Name="ToolsContent" RowDefinitions="Auto,Auto,Auto,*">
+        <Border
+            Grid.Row="0"
+            Margin="14,8,14,4"
+            Padding="6,4"
+            HeightRequest="64"
+            BackgroundColor="{StaticResource PaperColor}"
+            Stroke="{StaticResource LineColor}"
+            StrokeThickness="1">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="18" />
+            </Border.StrokeShape>
+            <Border.Shadow>
+                <Shadow Brush="#1E000000" Offset="0,3" Radius="12" Opacity="0.18" />
+            </Border.Shadow>
+            <Grid ColumnDefinitions="44,*,44,44" ColumnSpacing="4">
+                <ImageButton
+                    Source="icon_back.svg"
+                    Style="{StaticResource CompactImageButtonStyle}"
+                    Clicked="OnBackClicked"
+                    SemanticProperties.Description="返回写作" />
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label
+                        Text="创作工具"
+                        FontSize="18"
+                        FontAttributes="Bold"
+                        TextColor="{StaticResource InkColor}"
+                        HorizontalTextAlignment="Center" />
+                    <Label
+                        Text="{Binding CurrentProjectTitle}"
+                        FontSize="9"
+                        TextColor="{StaticResource InkFaintColor}"
+                        HorizontalTextAlignment="Center"
+                        LineBreakMode="TailTruncation" />
+                </VerticalStackLayout>
+                <Grid Grid.Column="2" WidthRequest="40" HeightRequest="40">
+                    <ImageButton
+                        Source="icon_sparkle.svg"
+                        Style="{StaticResource CompactImageButtonStyle}"
+                        Command="{Binding OpenAiTasksCommand}"
+                        SemanticProperties.Description="AI 任务中心" />
+                    <Border
+                        Margin="23,-2,-2,23"
+                        Padding="3,0"
+                        MinimumWidthRequest="16"
+                        HeightRequest="16"
+                        HorizontalOptions="End"
+                        VerticalOptions="Start"
+                        BackgroundColor="{StaticResource WarmColor}"
+                        StrokeThickness="0"
+                        IsVisible="{Binding HasAiTaskBadge}">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
+                        <Label Text="{Binding AiTaskBadgeText}" FontSize="8" FontAttributes="Bold" TextColor="White" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding HasRunningAiTasks}" Value="True">
+                                <Setter Property="BackgroundColor" Value="{StaticResource TealColor}" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                    </Border>
+                </Grid>
+                <ActivityIndicator
+                    Grid.Column="3"
+                    WidthRequest="20"
+                    HeightRequest="20"
+                    IsRunning="{Binding IsBusy}"
+                    IsVisible="{Binding IsBusy}"
+                    Color="{StaticResource WarmColor}"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Center" />
+            </Grid>
+        </Border>
+
+        <ScrollView
+            Grid.Row="1"
+            Margin="14,6,14,0"
+            Orientation="Horizontal"
+            HorizontalScrollBarVisibility="Never">
+            <HorizontalStackLayout Spacing="4">
+            <Button WidthRequest="72" Text="大纲" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SelectSectionCommand}" CommandParameter="outline">
+                <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsOutlineVisible}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource TealSoftColor}" /><Setter Property="TextColor" Value="{StaticResource TealColor}" /></DataTrigger></Button.Triggers>
+            </Button>
+            <Button WidthRequest="72" Text="规划" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenPlanningCommand}" />
+            <Button WidthRequest="72" Text="检索" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SelectSectionCommand}" CommandParameter="search">
+                <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsSearchVisible}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource TealSoftColor}" /><Setter Property="TextColor" Value="{StaticResource TealColor}" /></DataTrigger></Button.Triggers>
+            </Button>
+            <Button WidthRequest="72" Text="资料" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SelectSectionCommand}" CommandParameter="knowledge">
+                <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsKnowledgeVisible}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource TealSoftColor}" /><Setter Property="TextColor" Value="{StaticResource TealColor}" /></DataTrigger></Button.Triggers>
+            </Button>
+            <Button WidthRequest="72" Text="版本" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SelectSectionCommand}" CommandParameter="versions">
+                <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsVersionsVisible}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource TealSoftColor}" /><Setter Property="TextColor" Value="{StaticResource TealColor}" /></DataTrigger></Button.Triggers>
+            </Button>
+            <Button WidthRequest="72" Text="管理" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SelectSectionCommand}" CommandParameter="manage">
+                <Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsManageVisible}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource TealSoftColor}" /><Setter Property="TextColor" Value="{StaticResource TealColor}" /></DataTrigger></Button.Triggers>
+            </Button>
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <Border
+            Grid.Row="2"
+            Margin="14,8,14,0"
+            Padding="11,8"
+            Stroke="{StaticResource TealColor}"
+            StrokeThickness="1"
+            BackgroundColor="{StaticResource TealSoftColor}"
+            IsVisible="{Binding HasStatus}">
+            <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+            <Label Text="{Binding StatusMessage}" FontSize="11" TextColor="{StaticResource TealColor}" LineBreakMode="WordWrap">
+                <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding HasError}" Value="True"><Setter Property="TextColor" Value="{StaticResource AccentColor}" /></DataTrigger></Label.Triggers>
+            </Label>
+            <Border.Triggers><DataTrigger TargetType="Border" Binding="{Binding HasError}" Value="True"><Setter Property="Stroke" Value="{StaticResource AccentColor}" /><Setter Property="BackgroundColor" Value="{StaticResource AccentSoftColor}" /></DataTrigger></Border.Triggers>
+        </Border>
+
+        <Grid Grid.Row="3">
+            <ScrollView IsVisible="{Binding IsOutlineVisible}">
+                <VerticalStackLayout Padding="18,14,18,28" Spacing="11">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="大纲中心" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                            <Label Text="{Binding OutlineSummary}" FontSize="10" TextColor="{StaticResource InkFaintColor}" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="1" Text="新建" Style="{StaticResource TealButtonStyle}" Command="{Binding NewOutlineCommand}" IsVisible="{Binding IsMasterOutlineMode}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                        <Button Text="总大纲" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SelectOutlineModeCommand}" CommandParameter="master"><Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsMasterOutlineMode}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource TealSoftColor}" /><Setter Property="TextColor" Value="{StaticResource TealColor}" /></DataTrigger></Button.Triggers></Button>
+                        <Button Grid.Column="1" Text="章节细纲" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SelectOutlineModeCommand}" CommandParameter="chapter"><Button.Triggers><DataTrigger TargetType="Button" Binding="{Binding IsChapterOutlineMode}" Value="True"><Setter Property="BackgroundColor" Value="{StaticResource TealSoftColor}" /><Setter Property="TextColor" Value="{StaticResource TealColor}" /></DataTrigger></Button.Triggers></Button>
+                    </Grid>
+
+                    <VerticalStackLayout IsVisible="{Binding IsMasterOutlineMode}" Spacing="11">
+                    <VerticalStackLayout IsVisible="{Binding IsOutlineEditorVisible}" Spacing="7">
+                        <Label Text="{Binding OutlineEditorTitle}" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource TealColor}" />
+                        <Picker ItemsSource="{Binding OutlineStageChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedOutlineStage, Mode=TwoWay}" Style="{StaticResource FieldPickerStyle}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Picker ItemsSource="{Binding OutlineStatusChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedOutlineStatus, Mode=TwoWay}" Title="推进状态" Style="{StaticResource FieldPickerStyle}" />
+                            <Picker Grid.Column="1" ItemsSource="{Binding OutlineChapterChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedOutlineChapter, Mode=TwoWay}" Title="关联章节" Style="{StaticResource FieldPickerStyle}" />
+                        </Grid>
+                        <Entry Text="{Binding OutlineTitle, Mode=TwoWay}" Placeholder="情节点标题" Style="{StaticResource FieldEntryStyle}" />
+                        <Editor Text="{Binding OutlineDescription, Mode=TwoWay}" Placeholder="情节点描述" AutoSize="TextChanges" MinimumHeightRequest="86" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="取消" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding CancelOutlineEditCommand}" />
+                            <Button Grid.Column="1" Text="保存" Style="{StaticResource TealButtonStyle}" Command="{Binding SaveOutlineCommand}" />
+                        </Grid>
+                    </VerticalStackLayout>
+
+                    <BoxView HeightRequest="1" Color="{StaticResource LineColor}" />
+                    <Label Text="AI 规划" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Entry Text="{Binding OutlineGenre, Mode=TwoWay}" Placeholder="类型与气质" Style="{StaticResource FieldEntryStyle}" />
+                    <Entry Text="{Binding OutlineConstraints, Mode=TwoWay}" Placeholder="必须保留的设定" Style="{StaticResource FieldEntryStyle}" />
+                    <Picker ItemsSource="{Binding OutlineWriteModeChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedOutlineWriteMode, Mode=TwoWay}" Title="写入方式" Style="{StaticResource FieldPickerStyle}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Button Text="生成大纲" Style="{StaticResource TealButtonStyle}" Command="{Binding GenerateOutlineCommand}" IsEnabled="{Binding CanRun}" />
+                        <Button Grid.Column="1" Text="取消" Style="{StaticResource TextButtonStyle}" Command="{Binding CancelOutlineGenerationCommand}" IsVisible="{Binding IsBusy}" />
+                    </Grid>
+
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding OutlineItems}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:OutlineToolItem">
+                                <Border Padding="13,11" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                    <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*" RowSpacing="0">
+                                        <VerticalStackLayout Spacing="3">
+                                            <Label Text="{Binding Title}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource InkColor}" LineBreakMode="WordWrap" />
+                                        </VerticalStackLayout>
+                                        <HorizontalStackLayout Grid.Row="1" Margin="0,5,0,0" Spacing="6">
+                                            <Label Text="{Binding StageLabel}" FontSize="9" FontAttributes="Bold" TextColor="{StaticResource TealColor}" />
+                                            <Label Text="·" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                                            <Label Text="{Binding StatusLabel}" FontSize="9" TextColor="{StaticResource InkSoftColor}" />
+                                            <Label Text="·" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                                            <Label Text="{Binding ChapterLabel}" FontSize="9" TextColor="{StaticResource InkFaintColor}" LineBreakMode="TailTruncation" />
+                                        </HorizontalStackLayout>
+                                        <Label Grid.Row="2" Margin="0,7,0,0" Text="{Binding Description}" FontSize="11" TextColor="{StaticResource InkSoftColor}" LineBreakMode="WordWrap" />
+                                        <Grid Grid.Row="3" Margin="0,8,0,0" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="2">
+                                            <Button Text="↑" Style="{StaticResource TextButtonStyle}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.MoveOutlineUpCommand}" CommandParameter="{Binding .}" />
+                                            <Button Grid.Column="1" Text="↓" Style="{StaticResource TextButtonStyle}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.MoveOutlineDownCommand}" CommandParameter="{Binding .}" />
+                                            <Button Grid.Column="2" Text="← 幕" Style="{StaticResource TextButtonStyle}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.MoveOutlinePreviousStageCommand}" CommandParameter="{Binding .}" />
+                                            <Button Grid.Column="3" Text="幕 →" Style="{StaticResource TextButtonStyle}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.MoveOutlineNextStageCommand}" CommandParameter="{Binding .}" />
+                                            <Button Grid.Column="4" Text="删除" Style="{StaticResource TextButtonStyle}" TextColor="{StaticResource AccentColor}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.DeleteOutlineCommand}" CommandParameter="{Binding .}" />
+                                        </Grid>
+                                        <Grid.GestureRecognizers><TapGestureRecognizer Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.EditOutlineCommand}" CommandParameter="{Binding .}" /></Grid.GestureRecognizers>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout IsVisible="{Binding IsChapterOutlineMode}" Spacing="9">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Picker ItemsSource="{Binding OutlineDetailChapterChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedOutlineDetailChapter, Mode=TwoWay}" Title="选择章节" Style="{StaticResource FieldPickerStyle}" />
+                            <Button Grid.Column="1" Text="正文" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenChapterOutlineWritingCommand}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <Label Text="{Binding ChapterOutlineProgress}" FontSize="10" TextColor="{StaticResource InkFaintColor}" VerticalTextAlignment="Center" />
+                            <Picker Grid.Column="1" WidthRequest="126" ItemsSource="{Binding ChapterOutlineStatusChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedChapterOutlineStatus, Mode=TwoWay}" Title="状态" Style="{StaticResource FieldPickerStyle}" />
+                        </Grid>
+                        <Editor Text="{Binding ChapterOutlinePurpose, Mode=TwoWay}" Placeholder="章节作用：本章要完成什么叙事任务" AutoSize="TextChanges" MinimumHeightRequest="74" />
+                        <Editor Text="{Binding ChapterOutlineSummary, Mode=TwoWay}" Placeholder="本章概述" AutoSize="TextChanges" MinimumHeightRequest="88" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Entry Text="{Binding ChapterOutlinePov, Mode=TwoWay}" Placeholder="视角人物" Style="{StaticResource FieldEntryStyle}" />
+                            <Entry Grid.Column="1" Text="{Binding ChapterOutlineTime, Mode=TwoWay}" Placeholder="故事时间" Style="{StaticResource FieldEntryStyle}" />
+                        </Grid>
+                        <Editor Text="{Binding ChapterOutlineOpening, Mode=TwoWay}" Placeholder="开场与切入" AutoSize="TextChanges" MinimumHeightRequest="74" />
+                        <Editor Text="{Binding ChapterOutlineDevelopment, Mode=TwoWay}" Placeholder="冲突推进" AutoSize="TextChanges" MinimumHeightRequest="74" />
+                        <Editor Text="{Binding ChapterOutlineTurningPoint, Mode=TwoWay}" Placeholder="关键转折" AutoSize="TextChanges" MinimumHeightRequest="74" />
+                        <Editor Text="{Binding ChapterOutlineEndingHook, Mode=TwoWay}" Placeholder="章末结果与钩子" AutoSize="TextChanges" MinimumHeightRequest="74" />
+                        <Button Text="保存章节细纲" Style="{StaticResource TealButtonStyle}" Command="{Binding SaveChapterOutlineCommand}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <Grid IsVisible="{Binding IsSearchVisible}" Padding="16,14,16,16" RowDefinitions="Auto,Auto,Auto,*">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Entry Text="{Binding SearchQuery, Mode=TwoWay}" Placeholder="搜索标题、正文和章节意图" Style="{StaticResource FieldEntryStyle}" ReturnType="Search" ReturnCommand="{Binding RunSearchCommand}" />
+                    <Button Grid.Column="1" Text="搜索" Style="{StaticResource TealButtonStyle}" Command="{Binding RunSearchCommand}" />
+                </Grid>
+                <Grid Grid.Row="1" Margin="0,9,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Entry Text="{Binding ReplaceText, Mode=TwoWay}" Placeholder="替换为，可留空" Style="{StaticResource FieldEntryStyle}" />
+                    <Button Grid.Column="1" Text="全部替换" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ReplaceAllCommand}" />
+                </Grid>
+                <Grid Grid.Row="2" Margin="0,8,0,8" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Switch IsToggled="{Binding CaseSensitive, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                    <Label Grid.Column="1" Text="区分大小写" FontSize="11" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                    <Label Grid.Column="2" Text="{Binding SearchSummary}" FontSize="10" TextColor="{StaticResource InkFaintColor}" VerticalTextAlignment="Center" />
+                </Grid>
+                <CollectionView Grid.Row="3" ItemsSource="{Binding SearchResults}" SelectionMode="None">
+                    <CollectionView.EmptyView><Label Padding="20,48" Text="没有检索结果" FontSize="13" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" /></CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:SearchToolItem">
+                            <Border Margin="0,0,0,8" Padding="13,11" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                <VerticalStackLayout Spacing="5">
+                                    <Label Text="{Binding Location}" FontSize="10" FontAttributes="Bold" TextColor="{StaticResource TealColor}" />
+                                    <Label Text="{Binding Excerpt}" FontSize="12" TextColor="{StaticResource InkColor}" LineBreakMode="WordWrap" />
+                                </VerticalStackLayout>
+                                <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.OpenSearchResultCommand}" CommandParameter="{Binding .}" /></Border.GestureRecognizers>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Grid>
+
+            <Grid IsVisible="{Binding IsKnowledgeVisible}" Padding="16,14,16,16">
+                <Grid IsVisible="{Binding IsKnowledgeListVisible}" RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
+                        <Picker ItemsSource="{Binding KnowledgeFilterChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedKnowledgeFilter, Mode=TwoWay}" Style="{StaticResource FieldPickerStyle}" />
+                        <Button Grid.Column="1" Text="一致性" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenConsistencyCommand}" />
+                        <Button Grid.Column="2" Text="新建" Style="{StaticResource TealButtonStyle}" Command="{Binding NewKnowledgeCommand}" />
+                    </Grid>
+                    <CollectionView Grid.Row="1" Margin="0,10,0,0" ItemsSource="{Binding KnowledgeItems}" SelectionMode="None">
+                        <CollectionView.EmptyView><Label Padding="20,48" Text="暂无人物或世界资料" FontSize="13" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" /></CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:KnowledgeToolItem">
+                                <Border Margin="0,0,0,8" Padding="13,11" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                    <VerticalStackLayout Spacing="5">
+                                        <Label Text="{Binding TypeLabel}" FontSize="9" FontAttributes="Bold" TextColor="{StaticResource TealColor}" />
+                                        <Label Text="{Binding Name}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                                        <Label Text="{Binding Summary}" FontSize="11" TextColor="{StaticResource InkSoftColor}" LineBreakMode="WordWrap" MaxLines="3" />
+                                    </VerticalStackLayout>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.EditKnowledgeCommand}" CommandParameter="{Binding .}" /></Border.GestureRecognizers>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+
+                <ScrollView IsVisible="{Binding IsKnowledgeEditorVisible}">
+                    <VerticalStackLayout Spacing="9">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="{Binding KnowledgeEditorTitle}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" VerticalTextAlignment="Center" />
+                            <Button Grid.Column="1" Text="返回" Style="{StaticResource TextButtonStyle}" Command="{Binding CloseKnowledgeEditorCommand}" />
+                        </Grid>
+                        <Picker ItemsSource="{Binding KnowledgeTypeChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedKnowledgeType, Mode=TwoWay}" Style="{StaticResource FieldPickerStyle}" />
+                        <Entry Text="{Binding KnowledgeName, Mode=TwoWay}" Placeholder="名称" Style="{StaticResource FieldEntryStyle}" />
+                        <Editor Text="{Binding KnowledgeSummary, Mode=TwoWay}" Placeholder="摘要" AutoSize="TextChanges" MinimumHeightRequest="70" />
+                        <Entry Text="{Binding KnowledgeAliases, Mode=TwoWay}" Placeholder="别名，以逗号分隔" Style="{StaticResource FieldEntryStyle}" />
+                        <Editor Text="{Binding KnowledgeNotes, Mode=TwoWay}" Placeholder="详细资料" AutoSize="TextChanges" MinimumHeightRequest="130" />
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Button Text="删除" Style="{StaticResource SecondaryButtonStyle}" TextColor="{StaticResource AccentColor}" Command="{Binding DeleteKnowledgeCommand}" IsVisible="{Binding CanDeleteKnowledge}" />
+                            <Button Grid.Column="1" Text="保存资料" Style="{StaticResource TealButtonStyle}" Command="{Binding SaveKnowledgeCommand}" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </ScrollView>
+
+                <Grid IsVisible="{Binding IsConsistencyVisible}" RowDefinitions="Auto,Auto,*">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7">
+                        <Button Text="返回" Style="{StaticResource TextButtonStyle}" Command="{Binding CloseConsistencyCommand}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Text="全书一致性" FontSize="15" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                            <Label Text="{Binding ConsistencyMeta}" FontSize="9" TextColor="{StaticResource InkFaintColor}" LineBreakMode="TailTruncation" />
+                        </VerticalStackLayout>
+                        <Button Grid.Column="2" Text="检查" Style="{StaticResource TealButtonStyle}" Command="{Binding RunConsistencyCommand}" IsEnabled="{Binding CanRun}" />
+                        <Button Grid.Column="3" Text="取消" Style="{StaticResource TextButtonStyle}" Command="{Binding CancelConsistencyCommand}" IsVisible="{Binding CanCancelConsistency}" />
+                    </Grid>
+                    <Grid Grid.Row="1" Margin="0,10,0,10" ColumnDefinitions="*,*,*">
+                        <VerticalStackLayout Spacing="2"><Label Text="{Binding ConsistencyCriticalCount}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource AccentColor}" HorizontalTextAlignment="Center" /><Label Text="严重" FontSize="9" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" /></VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="2"><Label Text="{Binding ConsistencyWarningCount}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource WarmColor}" HorizontalTextAlignment="Center" /><Label Text="需确认" FontSize="9" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" /></VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Spacing="2"><Label Text="{Binding ConsistencyInfoCount}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TealColor}" HorizontalTextAlignment="Center" /><Label Text="提示" FontSize="9" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" /></VerticalStackLayout>
+                    </Grid>
+                    <CollectionView Grid.Row="2" ItemsSource="{Binding ConsistencyItems}" SelectionMode="None">
+                        <CollectionView.EmptyView><Label Padding="20,48" Text="暂无一致性结果" FontSize="13" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" /></CollectionView.EmptyView>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:ConsistencyToolItem">
+                                <Border Margin="0,0,0,8" Padding="13,11" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                    <VerticalStackLayout Spacing="5">
+                                        <Grid ColumnDefinitions="*,Auto"><Label Text="{Binding TypeLabel}" FontSize="9" FontAttributes="Bold" TextColor="{StaticResource TealColor}" /><Label Grid.Column="1" Text="{Binding SeverityLabel}" FontSize="9" TextColor="{StaticResource WarmColor}" /></Grid>
+                                        <Label Text="{Binding Title}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                                        <Label Text="{Binding Message}" FontSize="11" TextColor="{StaticResource InkSoftColor}" LineBreakMode="WordWrap" />
+                                        <Label Text="{Binding Suggestion}" FontSize="10" TextColor="{StaticResource TealColor}" LineBreakMode="WordWrap" IsVisible="{Binding HasSuggestion}" />
+                                        <Label Text="{Binding Location}" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                                    </VerticalStackLayout>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.OpenConsistencyIssueCommand}" CommandParameter="{Binding .}" /></Border.GestureRecognizers>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+            </Grid>
+
+            <ScrollView IsVisible="{Binding IsVersionsVisible}">
+                <VerticalStackLayout Padding="18,14,18,28" Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout Spacing="2"><Label Text="历史版本" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" /><Label Text="{Binding BackupSummary}" FontSize="10" TextColor="{StaticResource InkFaintColor}" /></VerticalStackLayout>
+                        <Button Grid.Column="1" Text="立即创建" Style="{StaticResource TealButtonStyle}" Command="{Binding CreateBackupCommand}" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding BackupItems}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:BackupToolItem">
+                                <Border Padding="12,10" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Spacing="3"><Label Text="{Binding Title}" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" /><Label Text="{Binding Meta}" FontSize="9" TextColor="{StaticResource InkFaintColor}" /><Label Text="{Binding Reason}" FontSize="9" TextColor="{StaticResource TealColor}" /></VerticalStackLayout>
+                                        <Button Grid.Column="1" Text="恢复" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.RestoreBackupCommand}" CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <BoxView Margin="0,8,0,3" HeightRequest="1" Color="{StaticResource LineColor}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout Spacing="2"><Label Text="章节回收站" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" /><Label Text="{Binding RecycleSummary}" FontSize="10" TextColor="{StaticResource InkFaintColor}" /></VerticalStackLayout>
+                        <Button Grid.Column="1" Text="清空" Style="{StaticResource SecondaryButtonStyle}" TextColor="{StaticResource AccentColor}" Command="{Binding EmptyRecycleCommand}" />
+                    </Grid>
+                    <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding RecycleItems}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="viewModels:DeletedChapterToolItem">
+                                <Border Padding="12,10" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                        <VerticalStackLayout Spacing="3"><Label Text="{Binding Title}" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" /><Label Text="{Binding Meta}" FontSize="9" TextColor="{StaticResource InkFaintColor}" /></VerticalStackLayout>
+                                        <Button Grid.Column="1" Text="恢复" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.RestoreChapterCommand}" CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="2" Text="删除" Style="{StaticResource TextButtonStyle}" TextColor="{StaticResource AccentColor}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.DeleteChapterForeverCommand}" CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <ScrollView IsVisible="{Binding IsManageVisible}">
+                <VerticalStackLayout Padding="18,14,18,28" Spacing="10">
+                    <Label Text="作品" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Label Text="{Binding CurrentProjectTitle}" FontSize="13" TextColor="{StaticResource InkSoftColor}" LineBreakMode="TailTruncation" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Button Text="新建小说" Style="{StaticResource TealButtonStyle}" Command="{Binding NewProjectCommand}" /><Button Grid.Column="1" Text="删除当前小说" Style="{StaticResource SecondaryButtonStyle}" TextColor="{StaticResource AccentColor}" Command="{Binding DeleteProjectCommand}" /></Grid>
+
+                    <BoxView Margin="0,7,0,3" HeightRequest="1" Color="{StaticResource LineColor}" />
+                    <Label Text="分卷" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Label Text="{Binding CurrentVolumeTitle}" FontSize="13" TextColor="{StaticResource InkSoftColor}" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6"><Button Text="新建" Style="{StaticResource TealButtonStyle}" Command="{Binding NewVolumeCommand}" /><Button Grid.Column="1" Text="重命名" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding RenameVolumeCommand}" /><Button Grid.Column="2" Text="删除" Style="{StaticResource SecondaryButtonStyle}" TextColor="{StaticResource AccentColor}" Command="{Binding DeleteVolumeCommand}" /></Grid>
+
+                    <BoxView Margin="0,7,0,3" HeightRequest="1" Color="{StaticResource LineColor}" />
+                    <Label Text="当前章节" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Label Text="{Binding CurrentChapterTitle}" FontSize="13" TextColor="{StaticResource InkSoftColor}" LineBreakMode="TailTruncation" />
+                    <Picker ItemsSource="{Binding VolumeItems}" ItemDisplayBinding="{Binding DisplayText}" SelectedItem="{Binding SelectedVolume, Mode=TwoWay}" Style="{StaticResource FieldPickerStyle}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Button Text="移动到所选分卷" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding MoveChapterCommand}" /><Button Grid.Column="1" Text="移入回收站" Style="{StaticResource SecondaryButtonStyle}" TextColor="{StaticResource AccentColor}" Command="{Binding DeleteCurrentChapterCommand}" /></Grid>
+
+                    <BoxView Margin="0,7,0,3" HeightRequest="1" Color="{StaticResource LineColor}" />
+                    <Label Text="导入与导出" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><Button Text="导出 TXT" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportTextCommand}" /><Button Grid.Column="1" Text="导出项目备份" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ExportProjectBackupCommand}" /></Grid>
+                    <Button Text="高级导出 · Markdown / Word / EPUB" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding OpenAdvancedExportCommand}" />
+                    <Button Text="导入项目备份" Style="{StaticResource TealButtonStyle}" Command="{Binding ImportProjectBackupCommand}" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+    </Grid>
+</ContentPage>

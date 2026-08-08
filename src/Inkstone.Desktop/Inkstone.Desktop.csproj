@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Inkstone</AssemblyName>
+    <StartupObject>Inkstone.Desktop.Program</StartupObject>
+    <ApplicationIcon>Assets\inkstone.ico</ApplicationIcon>
+    <Version>1.8.1</Version>
+    <AssemblyVersion>1.8.1.0</AssemblyVersion>
+    <FileVersion>1.8.1.0</FileVersion>
+    <Product>砚台</Product>
+    <Company>Inkstone</Company>
+    <Description>原生小说写作与 AI 审校软件</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Inkstone.Core\Inkstone.Core.csproj" />
+    <AssemblyMetadata Include="UpdateFeedUrl" Value="$(UpdateFeedUrl)" Condition="'$(UpdateFeedUrl)' != ''" />
+    <PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.3" />
+  </ItemGroup>
+</Project>
