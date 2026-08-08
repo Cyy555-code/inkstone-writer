@@ -8,16 +8,17 @@
     <AssemblyName>Inkstone</AssemblyName>
     <StartupObject>Inkstone.Desktop.Program</StartupObject>
     <ApplicationIcon>Assets\inkstone.ico</ApplicationIcon>
-    <Version>1.8.1</Version>
-    <AssemblyVersion>1.8.1.0</AssemblyVersion>
-    <FileVersion>1.8.1.0</FileVersion>
+    <Version>1.9.0</Version>
+    <AssemblyVersion>1.9.0.0</AssemblyVersion>
+    <FileVersion>1.9.0.0</FileVersion>
+    <UpdateFeedUrl Condition="'$(UpdateFeedUrl)' == ''">https://github.com/Cyy555-code/Inkstone/releases/latest/download/update-manifest.json</UpdateFeedUrl>
     <Product>砚台</Product>
     <Company>Inkstone</Company>
     <Description>原生小说写作与 AI 审校软件</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Inkstone.Core\Inkstone.Core.csproj" />
-    <AssemblyMetadata Include="UpdateFeedUrl" Value="$(UpdateFeedUrl)" Condition="'$(UpdateFeedUrl)' != ''" />
+    <AssemblyMetadata Include="UpdateFeedUrl" Value="$(UpdateFeedUrl)" />
     <PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.3" />
   </ItemGroup>
 </Project>

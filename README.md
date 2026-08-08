@@ -77,13 +77,13 @@ dist\Inkstone\Inkstone.exe
 当前安装包：
 
 ```text
-dist\installer\Inkstone-Setup-1.8.1-win-x64.exe
+dist\installer\Inkstone-Setup-1.9.0-win-x64.exe
 ```
 
 免安装版：
 
 ```text
-dist\portable\Inkstone-1.8.1-win-x64-portable.zip
+dist\portable\Inkstone-1.9.0-win-x64-portable.zip
 ```
 
 AI 密钥不会进入作品备份或源代码。
