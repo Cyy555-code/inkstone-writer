@@ -235,7 +235,7 @@ public sealed class AiTaskToolItem
             ? string.Empty
             : $"{record.ProgressCurrent} / {record.ProgressTotal}";
         CreatedText = record.CreatedAt.ToString("MM月dd日 HH:mm");
-        CanCancel = record.Status == AiTaskStatus.Running;
+        CanCancel = record.Status is AiTaskStatus.Running or AiTaskStatus.Queued;
         CanRetry = record.Status is AiTaskStatus.Failed or AiTaskStatus.Interrupted or AiTaskStatus.Cancelled;
     }
 

@@ -3,7 +3,7 @@ using Inkstone.Mobile.ViewModels;
 
 namespace Inkstone.Mobile;
 
-public partial class ReviewPage : ContentPage
+public partial class ReviewPage : ContentView, IPrimarySectionView
 {
     private readonly ReviewViewModel _viewModel;
 
@@ -13,14 +13,15 @@ public partial class ReviewPage : ContentPage
         BindingContext = _viewModel = viewModel;
     }
 
-    protected override async void OnAppearing()
-    {
-        base.OnAppearing();
-        await _viewModel.RefreshAsync();
-    }
+    public string Route => "review";
+    public View SwipeSurface => PrimarySwipeSurface;
+    public Task ActivateAsync() => _viewModel.RefreshAsync();
+    public void Deactivate() { }
+    public bool HandleBack() => false;
 
     private async void OnReviewSettingsClicked(object? sender, EventArgs e)
     {
         await UiAnimations.NavigateAsync(this, "reviewrules", sender as VisualElement, 1);
     }
+
 }

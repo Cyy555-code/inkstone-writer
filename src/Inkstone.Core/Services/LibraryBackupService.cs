@@ -34,13 +34,30 @@ public sealed class LibraryBackupService
     public int RetentionCount { get; }
     public TimeSpan MinimumInterval { get; }
 
-    public IReadOnlyList<LibraryBackupInfo> ListBackups() =>
-        Directory.Exists(BackupDirectory)
-            ? Directory.EnumerateFiles(BackupDirectory, "library-*.json", SearchOption.TopDirectoryOnly)
-                .Select(ToInfo)
-                .OrderByDescending(item => item.CreatedAt)
-                .ToList()
-            : [];
+    public IReadOnlyList<LibraryBackupInfo> ListBackups()
+    {
+        if (!Directory.Exists(BackupDirectory)) return [];
+        try
+        {
+            var backups = new List<LibraryBackupInfo>();
+            foreach (var path in Directory.EnumerateFiles(
+                         BackupDirectory, "library-*.json", SearchOption.TopDirectoryOnly))
+            {
+                try { backups.Add(ToInfo(path)); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException
+                                              or System.Security.SecurityException)
+                {
+                    // A sync client can briefly move or dehydrate one file while the list is refreshed.
+                }
+            }
+            return backups.OrderByDescending(item => item.CreatedAt).ToList();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+                                      or System.Security.SecurityException)
+        {
+            return [];
+        }
+    }
 
     public async Task<LibraryBackupInfo?> CreateAsync(
         LibraryDocument library,
@@ -51,23 +68,8 @@ public sealed class LibraryBackupService
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var latest = ListBackups().FirstOrDefault();
-            if (!force && latest is not null && DateTimeOffset.Now - latest.CreatedAt < MinimumInterval)
-                return null;
-
-            Directory.CreateDirectory(BackupDirectory);
-            var safeReason = new string(reason
-                .Where(character => char.IsLetterOrDigit(character) || character == '-')
-                .ToArray());
-            if (string.IsNullOrWhiteSpace(safeReason)) safeReason = "manual";
-
-            var timestamp = DateTimeOffset.Now;
-            var path = System.IO.Path.Combine(
-                BackupDirectory,
-                $"library-{timestamp:yyyyMMdd-HHmmss-fffffff}-{safeReason}-{Guid.NewGuid():N}.json");
-            await _storage.ExportLibraryBackupAsync(library, path, cancellationToken);
-            PruneOldBackups();
-            return ToInfo(path);
+            return await CreateCoreAsync(
+                library, reason, force, protectedPath: null, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -77,16 +79,93 @@ public sealed class LibraryBackupService
 
     public async Task<LibraryDocument> RestoreAsync(LibraryBackupInfo backup, CancellationToken cancellationToken = default)
     {
-        if (!File.Exists(backup.Path)) throw new FileNotFoundException("版本文件不存在。", backup.Path);
-        var library = await _storage.ImportLibraryBackupAsync(backup.Path, cancellationToken);
-        await _storage.SaveLibraryAsync(library, cancellationToken);
-        return library;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!File.Exists(backup.Path)) throw new FileNotFoundException("版本文件不存在。", backup.Path);
+            return await _storage.RestoreWorkspaceBackupAsync(
+                backup.Path, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
-    private void PruneOldBackups()
+    public async Task<LibraryDocument> RestoreWithSafetyBackupAsync(
+        LibraryBackupInfo backup,
+        LibraryDocument currentLibrary,
+        string safetyReason = "before-restore",
+        CancellationToken cancellationToken = default)
     {
-        foreach (var backup in ListBackups().Skip(RetentionCount))
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
+            var protectedPath = System.IO.Path.GetFullPath(backup.Path);
+            if (!File.Exists(protectedPath))
+                throw new FileNotFoundException("版本文件不存在。", protectedPath);
+
+            await CreateCoreAsync(
+                currentLibrary,
+                safetyReason,
+                force: true,
+                protectedPath,
+                cancellationToken).ConfigureAwait(false);
+            return await _storage.RestoreWorkspaceBackupAsync(
+                protectedPath, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<LibraryBackupInfo?> CreateCoreAsync(
+        LibraryDocument library,
+        string reason,
+        bool force,
+        string? protectedPath,
+        CancellationToken cancellationToken)
+    {
+        var latest = ListBackups().FirstOrDefault();
+        if (!force && latest is not null && DateTimeOffset.Now - latest.CreatedAt < MinimumInterval)
+            return null;
+
+        Directory.CreateDirectory(BackupDirectory);
+        var safeReason = new string(reason
+            .Where(character => char.IsLetterOrDigit(character) || character == '-')
+            .ToArray());
+        if (string.IsNullOrWhiteSpace(safeReason)) safeReason = "manual";
+
+        var timestamp = DateTimeOffset.Now;
+        var path = System.IO.Path.Combine(
+            BackupDirectory,
+            $"library-{timestamp:yyyyMMdd-HHmmss-fffffff}-{safeReason}-{Guid.NewGuid():N}.json");
+        await _storage.ExportWorkspaceBackupAsync(library, path, cancellationToken).ConfigureAwait(false);
+        PruneOldBackups(protectedPath);
+        return ToInfo(path);
+    }
+
+    private void PruneOldBackups(string? protectedPath = null)
+    {
+        var normalizedProtectedPath = string.IsNullOrWhiteSpace(protectedPath)
+            ? null
+            : System.IO.Path.GetFullPath(protectedPath);
+        var retained = 0;
+        foreach (var backup in ListBackups())
+        {
+            if (retained < RetentionCount
+                || (normalizedProtectedPath is not null
+                    && string.Equals(
+                        System.IO.Path.GetFullPath(backup.Path),
+                        normalizedProtectedPath,
+                        OperatingSystem.IsWindows()
+                            ? StringComparison.OrdinalIgnoreCase
+                            : StringComparison.Ordinal)))
+            {
+                retained++;
+                continue;
+            }
             try
             {
                 File.Delete(backup.Path);

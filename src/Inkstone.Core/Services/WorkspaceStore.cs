@@ -7,7 +7,7 @@ namespace Inkstone.Core.Services;
 
 internal static class WorkspaceFormat
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public const string ManifestFileName = "manifest.json";
 }
 
@@ -61,8 +61,22 @@ internal sealed class WorkspaceSeriesMetadata
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.Now;
 }
 
+internal sealed class WorkspaceTransactionJournal
+{
+    public List<WorkspaceTransactionEntry> Entries { get; set; } = [];
+}
+
+internal sealed class WorkspaceTransactionEntry
+{
+    public string RelativePath { get; set; } = string.Empty;
+    public bool Existed { get; set; }
+}
+
 internal sealed class WorkspaceStore
 {
+    private const string TransactionJournalFileName = "journal.json";
+    private const string TransactionCommittedFileName = "committed";
+    private const string TransactionFilesDirectoryName = "files";
     private readonly JsonSerializerOptions _jsonOptions;
 
     public WorkspaceStore(JsonSerializerOptions jsonOptions)
@@ -70,8 +84,17 @@ internal sealed class WorkspaceStore
         _jsonOptions = jsonOptions;
     }
 
-    public async Task<LibraryDocument> LoadAsync(string root, CancellationToken cancellationToken = default)
+    public Task<LibraryDocument> LoadAsync(
+        string root,
+        CancellationToken cancellationToken = default) =>
+        LoadAsync(root, repairDeviceId: null, cancellationToken);
+
+    public async Task<LibraryDocument> LoadAsync(
+        string root,
+        string? repairDeviceId,
+        CancellationToken cancellationToken = default)
     {
+        RecoverInterruptedCommit(root);
         var manifestPath = Path.Combine(root, WorkspaceFormat.ManifestFileName);
         var manifest = await ReadRequiredAsync<WorkspaceManifest>(manifestPath, cancellationToken).ConfigureAwait(false);
         if (manifest.FormatVersion > WorkspaceFormat.CurrentVersion)
@@ -85,6 +108,7 @@ internal sealed class WorkspaceStore
         manifest.SeriesIds ??= [];
         EnsureUniqueIds(manifest.ProjectIds, "project");
         EnsureUniqueIds(manifest.SeriesIds, "series");
+        var loadedWithCompatibilityDefaults = HasMissingCompatibilityFiles(root, manifest);
         var library = new LibraryDocument
         {
             SchemaVersion = manifest.SchemaVersion,
@@ -111,15 +135,52 @@ internal sealed class WorkspaceStore
             library.Projects.Add(await LoadProjectAsync(root, projectId, cancellationToken).ConfigureAwait(false));
         }
 
-        return ProjectStorage.NormalizeLibrary(library);
+        var normalized = ProjectStorage.NormalizeLibrary(library);
+        if (string.IsNullOrWhiteSpace(manifest.WorkspaceId) || string.IsNullOrWhiteSpace(manifest.HeadRevisionId))
+            throw new InvalidDataException("Workspace synchronization metadata is missing.");
+
+        var head = await ReadRequiredAsync<WorkspaceChangeStamp>(
+            GetRevisionPath(root, manifest.HeadRevisionId), cancellationToken).ConfigureAwait(false);
+        if (!string.Equals(head.RevisionId, manifest.HeadRevisionId, StringComparison.Ordinal))
+            throw new InvalidDataException("Workspace head revision does not match its manifest.");
+        if (string.IsNullOrWhiteSpace(head.ContentHash))
+            throw new InvalidDataException("Workspace head revision content hash is missing.");
+
+        var contentHash = ComputeContentHash(normalized);
+        if (manifest.FormatVersion < WorkspaceFormat.CurrentVersion)
+        {
+            if (string.IsNullOrWhiteSpace(repairDeviceId))
+                throw new InvalidDataException("A device identity is required to upgrade this workspace format.");
+            var migratedHead = new WorkspaceChangeStamp
+            {
+                RevisionId = Guid.NewGuid().ToString("N"),
+                ParentRevisionId = head.RevisionId,
+                DeviceId = repairDeviceId,
+                ContentHash = contentHash,
+            };
+            var migratedFiles = BuildFileSet(
+                root,
+                normalized,
+                migratedHead.DeviceId,
+                manifest.WorkspaceId,
+                migratedHead);
+            await CommitFileSetAsync(root, migratedFiles, cancellationToken).ConfigureAwait(false);
+            return normalized;
+        }
+
+        if (!string.Equals(contentHash, head.ContentHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Workspace content does not match its recorded synchronization revision.");
+        if (loadedWithCompatibilityDefaults && !string.IsNullOrWhiteSpace(repairDeviceId))
+            await SaveAsync(root, normalized, repairDeviceId, cancellationToken).ConfigureAwait(false);
+        return normalized;
     }
 
     public void Save(string root, LibraryDocument library, string deviceId)
     {
+        RecoverInterruptedCommit(root);
         var files = BuildFileSet(root, library, deviceId);
         Directory.CreateDirectory(root);
-        foreach (var file in OrderedForCommit(files))
-            WriteIfChanged(Path.Combine(root, file.Key), file.Value);
+        CommitFileSet(root, files);
     }
 
     public async Task SaveAsync(
@@ -128,22 +189,29 @@ internal sealed class WorkspaceStore
         string deviceId,
         CancellationToken cancellationToken = default)
     {
+        RecoverInterruptedCommit(root);
         var files = BuildFileSet(root, library, deviceId);
         Directory.CreateDirectory(root);
-        foreach (var file in OrderedForCommit(files))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await WriteIfChangedAsync(Path.Combine(root, file.Key), file.Value, cancellationToken).ConfigureAwait(false);
-        }
+        await CommitFileSetAsync(root, files, cancellationToken).ConfigureAwait(false);
     }
+
+    public Task AdoptAsync(
+        string root,
+        LibraryDocument library,
+        string workspaceId,
+        WorkspaceChangeStamp incomingHead,
+        CancellationToken cancellationToken = default) =>
+        AdoptAsync(root, library, workspaceId, incomingHead, revisionHistory: null, cancellationToken);
 
     public async Task AdoptAsync(
         string root,
         LibraryDocument library,
         string workspaceId,
         WorkspaceChangeStamp incomingHead,
+        IReadOnlyList<WorkspaceChangeStamp>? revisionHistory,
         CancellationToken cancellationToken = default)
     {
+        RecoverInterruptedCommit(root);
         if (string.IsNullOrWhiteSpace(workspaceId))
             throw new InvalidDataException("The adopted workspace id is missing.");
         if (string.IsNullOrWhiteSpace(incomingHead.RevisionId)
@@ -156,21 +224,27 @@ internal sealed class WorkspaceStore
 
         // A package carries content-hash ancestry but not every revision record. The adopted
         // head therefore becomes the new local baseline instead of retaining an unreadable parent.
-        var baseline = new WorkspaceChangeStamp
+        var committedHead = revisionHistory is { Count: > 0 }
+            ? ValidateRevisionHistory(incomingHead, revisionHistory)
+            : new WorkspaceChangeStamp
+            {
+                RevisionId = incomingHead.RevisionId,
+                ParentRevisionId = string.Empty,
+                DeviceId = incomingHead.DeviceId,
+                ContentHash = incomingHead.ContentHash,
+                CreatedAt = incomingHead.CreatedAt,
+            };
+        var files = BuildFileSet(root, library, committedHead.DeviceId, workspaceId, committedHead);
+        if (revisionHistory is { Count: > 0 })
         {
-            RevisionId = incomingHead.RevisionId,
-            ParentRevisionId = string.Empty,
-            DeviceId = incomingHead.DeviceId,
-            ContentHash = incomingHead.ContentHash,
-            CreatedAt = incomingHead.CreatedAt,
-        };
-        var files = BuildFileSet(root, library, baseline.DeviceId, workspaceId, baseline);
-        Directory.CreateDirectory(root);
-        foreach (var file in OrderedForCommit(files))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            await WriteIfChangedAsync(Path.Combine(root, file.Key), file.Value, cancellationToken).ConfigureAwait(false);
+            foreach (var revision in revisionHistory)
+            {
+                files[Path.Combine("changes", $"{GetSafePathSegment(revision.RevisionId)}.json")] =
+                    JsonSerializer.Serialize(revision, _jsonOptions);
+            }
         }
+        Directory.CreateDirectory(root);
+        await CommitFileSetAsync(root, files, cancellationToken).ConfigureAwait(false);
     }
 
     public void ValidateRoundTrip(LibraryDocument expected, LibraryDocument actual)
@@ -233,6 +307,37 @@ internal sealed class WorkspaceStore
         foreach (var project in clone.Projects) project.UpdatedAt = default;
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(clone, _jsonOptions)));
         return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    private static WorkspaceChangeStamp ValidateRevisionHistory(
+        WorkspaceChangeStamp incomingHead,
+        IReadOnlyList<WorkspaceChangeStamp> revisions)
+    {
+        if (revisions.Count == 0)
+            throw new InvalidDataException("Workspace revision history is empty.");
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var pathSegments = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var index = 0; index < revisions.Count; index++)
+        {
+            var revision = revisions[index]
+                ?? throw new InvalidDataException("Workspace revision history contains an empty entry.");
+            if (string.IsNullOrWhiteSpace(revision.RevisionId)
+                || string.IsNullOrWhiteSpace(revision.ContentHash)
+                || !ids.Add(revision.RevisionId)
+                || !pathSegments.Add(GetSafePathSegment(revision.RevisionId)))
+                throw new InvalidDataException("Workspace revision history contains an invalid or duplicate revision.");
+            var expectedParent = index + 1 < revisions.Count
+                ? revisions[index + 1].RevisionId
+                : string.Empty;
+            if (!string.Equals(revision.ParentRevisionId, expectedParent, StringComparison.Ordinal))
+                throw new InvalidDataException("Workspace revision history is incomplete or out of order.");
+        }
+
+        var head = revisions[0];
+        if (!string.Equals(head.RevisionId, incomingHead.RevisionId, StringComparison.Ordinal)
+            || !string.Equals(head.ContentHash, incomingHead.ContentHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Workspace backup head does not match its revision history.");
+        return head;
     }
 
     private async Task<ProjectDocument> LoadProjectAsync(
@@ -467,6 +572,7 @@ internal sealed class WorkspaceStore
 
         var manifest = new WorkspaceManifest
         {
+            FormatVersion = WorkspaceFormat.CurrentVersion,
             SchemaVersion = library.SchemaVersion,
             ActiveProjectId = library.ActiveProjectId,
             ProjectIds = library.Projects.Select(project => project.Id).ToList(),
@@ -487,6 +593,201 @@ internal sealed class WorkspaceStore
     private static IEnumerable<KeyValuePair<string, string>> OrderedForCommit(Dictionary<string, string> files) =>
         files.Where(file => !string.Equals(file.Key, WorkspaceFormat.ManifestFileName, StringComparison.OrdinalIgnoreCase))
             .Append(files.Single(file => string.Equals(file.Key, WorkspaceFormat.ManifestFileName, StringComparison.OrdinalIgnoreCase)));
+
+    private static bool HasMissingCompatibilityFiles(string root, WorkspaceManifest manifest)
+    {
+        if (!File.Exists(Path.Combine(root, "writing-stats.json"))
+            || !File.Exists(Path.Combine(root, "ai-usage.json"))
+            || !File.Exists(Path.Combine(root, "ai-tasks.json")))
+            return true;
+
+        foreach (var seriesId in manifest.SeriesIds)
+        {
+            var seriesRoot = GetSeriesRoot(root, seriesId);
+            if (!File.Exists(Path.Combine(seriesRoot, "knowledge.json"))
+                || !File.Exists(Path.Combine(seriesRoot, "relationships.json")))
+                return true;
+        }
+
+        foreach (var projectId in manifest.ProjectIds)
+        {
+            var projectRoot = GetProjectRoot(root, projectId);
+            if (!File.Exists(Path.Combine(projectRoot, "knowledge.json"))
+                || !File.Exists(Path.Combine(projectRoot, "inspirations.json"))
+                || !File.Exists(Path.Combine(projectRoot, "review-settings.json"))
+                || !File.Exists(Path.Combine(projectRoot, "planning.json")))
+                return true;
+        }
+
+        return false;
+    }
+
+    internal void RecoverInterruptedCommit(string root)
+    {
+        TryDeleteRetiredTransactions(root);
+        var transactionRoot = GetTransactionRoot(root);
+        if (!Directory.Exists(transactionRoot)) return;
+
+        if (File.Exists(Path.Combine(transactionRoot, TransactionCommittedFileName)))
+        {
+            RetireTransaction(transactionRoot);
+            return;
+        }
+
+        var journalPath = Path.Combine(transactionRoot, TransactionJournalFileName);
+        if (!File.Exists(journalPath))
+        {
+            RetireTransaction(transactionRoot);
+            return;
+        }
+
+        WorkspaceTransactionJournal journal;
+        try
+        {
+            journal = JsonSerializer.Deserialize<WorkspaceTransactionJournal>(
+                    File.ReadAllText(journalPath), _jsonOptions)
+                ?? throw new InvalidDataException("Workspace transaction journal is empty.");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException("Workspace transaction journal is invalid.", error);
+        }
+
+        foreach (var entry in journal.Entries)
+        {
+            var targetPath = ResolveRelativePath(root, entry.RelativePath);
+            if (entry.Existed)
+            {
+                var backupPath = ResolveRelativePath(
+                    Path.Combine(transactionRoot, TransactionFilesDirectoryName),
+                    entry.RelativePath);
+                if (!File.Exists(backupPath))
+                    throw new InvalidDataException(
+                        $"Workspace transaction backup is missing: {entry.RelativePath}");
+                CopyFileAtomically(backupPath, targetPath);
+            }
+            else if (File.Exists(targetPath))
+            {
+                File.Delete(targetPath);
+            }
+        }
+
+        RetireTransaction(transactionRoot);
+    }
+
+    private void CommitFileSet(string root, Dictionary<string, string> files)
+    {
+        var changedFiles = OrderedForCommit(files)
+            .Where(file => IsChanged(Path.Combine(root, file.Key), file.Value))
+            .ToList();
+        if (changedFiles.Count == 0) return;
+
+        var transactionRoot = PrepareTransaction(root, changedFiles);
+        try
+        {
+            foreach (var file in changedFiles)
+                WriteFileAtomically(Path.Combine(root, file.Key), file.Value);
+            WriteFileAtomically(
+                Path.Combine(transactionRoot, TransactionCommittedFileName),
+                DateTimeOffset.UtcNow.ToString("O"));
+        }
+        catch
+        {
+            RecoverInterruptedCommit(root);
+            throw;
+        }
+
+        TryRetireCommittedTransaction(transactionRoot);
+    }
+
+    private async Task CommitFileSetAsync(
+        string root,
+        Dictionary<string, string> files,
+        CancellationToken cancellationToken)
+    {
+        var changedFiles = new List<KeyValuePair<string, string>>();
+        foreach (var file in OrderedForCommit(files))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await IsChangedAsync(Path.Combine(root, file.Key), file.Value, cancellationToken).ConfigureAwait(false))
+                changedFiles.Add(file);
+        }
+        if (changedFiles.Count == 0) return;
+
+        var transactionRoot = PrepareTransaction(root, changedFiles);
+        try
+        {
+            foreach (var file in changedFiles)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await WriteFileAtomicallyAsync(
+                    Path.Combine(root, file.Key), file.Value, cancellationToken).ConfigureAwait(false);
+            }
+            await WriteFileAtomicallyAsync(
+                Path.Combine(transactionRoot, TransactionCommittedFileName),
+                DateTimeOffset.UtcNow.ToString("O"),
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            RecoverInterruptedCommit(root);
+            throw;
+        }
+
+        TryRetireCommittedTransaction(transactionRoot);
+    }
+
+    private string PrepareTransaction(
+        string root,
+        IReadOnlyList<KeyValuePair<string, string>> changedFiles)
+    {
+        RecoverInterruptedCommit(root);
+        var transactionRoot = GetTransactionRoot(root);
+        var backupRoot = Path.Combine(transactionRoot, TransactionFilesDirectoryName);
+        Directory.CreateDirectory(backupRoot);
+        var journal = new WorkspaceTransactionJournal();
+        try
+        {
+            foreach (var file in changedFiles)
+            {
+                var targetPath = ResolveRelativePath(root, file.Key);
+                var existed = File.Exists(targetPath);
+                journal.Entries.Add(new WorkspaceTransactionEntry
+                {
+                    RelativePath = file.Key,
+                    Existed = existed,
+                });
+                if (!existed) continue;
+
+                var backupPath = ResolveRelativePath(backupRoot, file.Key);
+                Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
+                File.Copy(targetPath, backupPath, true);
+            }
+
+            WriteFileAtomically(
+                Path.Combine(transactionRoot, TransactionJournalFileName),
+                JsonSerializer.Serialize(journal, _jsonOptions));
+            return transactionRoot;
+        }
+        catch
+        {
+            TryRetireUnpreparedTransaction(transactionRoot);
+            throw;
+        }
+    }
+
+    private static bool IsChanged(string path, string content) =>
+        !File.Exists(path) || !string.Equals(File.ReadAllText(path), content, StringComparison.Ordinal);
+
+    private static async Task<bool> IsChangedAsync(
+        string path,
+        string content,
+        CancellationToken cancellationToken) =>
+        !File.Exists(path)
+        || !string.Equals(
+            await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false),
+            content,
+            StringComparison.Ordinal);
 
     private async Task<T> ReadRequiredAsync<T>(string path, CancellationToken cancellationToken)
     {
@@ -556,24 +857,134 @@ internal sealed class WorkspaceStore
         }
     }
 
-    private static void WriteIfChanged(string path, string content)
+    private static string GetTransactionRoot(string root) => root + ".transaction";
+
+    private static string ResolveRelativePath(string root, string relativePath)
     {
-        if (File.Exists(path) && string.Equals(File.ReadAllText(path), content, StringComparison.Ordinal)) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporaryPath = path + $".{Guid.NewGuid():N}.tmp";
-        File.WriteAllText(temporaryPath, content, new UTF8Encoding(false));
-        File.Move(temporaryPath, path, true);
+        if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath))
+            throw new InvalidDataException("Workspace transaction contains an invalid relative path.");
+
+        var fullRoot = Path.GetFullPath(root)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        var fullPath = Path.GetFullPath(Path.Combine(root, relativePath));
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        if (!fullPath.StartsWith(fullRoot, comparison))
+            throw new InvalidDataException("Workspace transaction path escapes its storage directory.");
+        return fullPath;
     }
 
-    private static async Task WriteIfChangedAsync(string path, string content, CancellationToken cancellationToken)
+    private static void CopyFileAtomically(string sourcePath, string targetPath)
     {
-        if (File.Exists(path)
-            && string.Equals(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false), content, StringComparison.Ordinal))
-            return;
+        Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
+        var temporaryPath = targetPath + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.Copy(sourcePath, temporaryPath, true);
+            File.Move(temporaryPath, targetPath, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
+    }
 
+    private static void WriteFileAtomically(string path, string content)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporaryPath = path + $".{Guid.NewGuid():N}.tmp";
-        await File.WriteAllTextAsync(temporaryPath, content, new UTF8Encoding(false), cancellationToken).ConfigureAwait(false);
-        File.Move(temporaryPath, path, true);
+        try
+        {
+            File.WriteAllText(temporaryPath, content, new UTF8Encoding(false));
+            File.Move(temporaryPath, path, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
+    }
+
+    private static async Task WriteFileAtomicallyAsync(
+        string path,
+        string content,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temporaryPath = path + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllTextAsync(
+                temporaryPath, content, new UTF8Encoding(false), cancellationToken).ConfigureAwait(false);
+            File.Move(temporaryPath, path, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
+    }
+
+    private static void RetireTransaction(string transactionRoot)
+    {
+        if (!Directory.Exists(transactionRoot)) return;
+        var retiredRoot = transactionRoot + $".cleanup-{Guid.NewGuid():N}";
+        Directory.Move(transactionRoot, retiredRoot);
+        TryDeleteDirectory(retiredRoot);
+    }
+
+    private static void TryRetireCommittedTransaction(string transactionRoot)
+    {
+        try
+        {
+            RetireTransaction(transactionRoot);
+        }
+        catch (IOException)
+        {
+            // The committed marker remains in place, so startup recovery cannot roll this save back.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // A later startup can retry the atomic retirement.
+        }
+    }
+
+    private static void TryRetireUnpreparedTransaction(string transactionRoot)
+    {
+        try
+        {
+            RetireTransaction(transactionRoot);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void TryDeleteRetiredTransactions(string root)
+    {
+        var transactionRoot = GetTransactionRoot(root);
+        var parent = Path.GetDirectoryName(transactionRoot);
+        if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent)) return;
+        var prefix = Path.GetFileName(transactionRoot) + ".cleanup-";
+        foreach (var path in Directory.EnumerateDirectories(parent, prefix + "*", SearchOption.TopDirectoryOnly))
+            TryDeleteDirectory(path);
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, true);
+        }
+        catch (IOException)
+        {
+            // A retired transaction is never considered for rollback and can be cleaned later.
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 }

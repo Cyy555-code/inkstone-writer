@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage
+<ContentView
     x:Class="Inkstone.Mobile.MainPage"
     x:Name="RootPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:controls="clr-namespace:Inkstone.Mobile.Controls"
     xmlns:viewModels="clr-namespace:Inkstone.Mobile.ViewModels"
     x:DataType="viewModels:WorkspaceViewModel"
     BackgroundColor="{StaticResource CanvasColor}">
@@ -42,6 +41,7 @@
                     SemanticProperties.Description="打开作品与章节" />
 
                 <Grid
+                    x:Name="PrimarySwipeSurface"
                     Grid.Column="1"
                     Padding="8,0"
                     RowDefinitions="Auto,Auto"
@@ -552,13 +552,6 @@
             InputTransparent="True"
             IsVisible="{Binding HasReviewIssues}" />
     </Grid>
-    <controls:FloatingTabBar
-        x:Name="FloatingNavigation"
-        ActiveRoute="write"
-        HasLeadingAccessory="True"
-        VerticalOptions="End"
-        IsVisible="{Binding IsChromeVisible}" />
-
     <Grid
         x:Name="NavigatorOverlay"
         IsVisible="False"
@@ -784,4 +777,4 @@
         </Border>
     </Grid>
     </Grid>
-</ContentPage>
+</ContentView>

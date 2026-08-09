@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Inkstone.Mobile.PrimaryWorkspacePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Inkstone.Mobile.Controls"
+    BackgroundColor="{StaticResource CanvasColor}">
+
+    <Grid>
+        <CarouselView
+            x:Name="SectionCarousel"
+            Loop="False"
+            IsBounceEnabled="False"
+            IsSwipeEnabled="False"
+            PeekAreaInsets="0"
+            HorizontalScrollBarVisibility="Never"
+            VerticalScrollBarVisibility="Never"
+            PositionChanged="OnPositionChanged">
+            <CarouselView.ItemsLayout>
+                <LinearItemsLayout
+                    Orientation="Horizontal"
+                    ItemSpacing="0"
+                    SnapPointsType="MandatorySingle"
+                    SnapPointsAlignment="Center" />
+            </CarouselView.ItemsLayout>
+        </CarouselView>
+
+        <controls:FloatingTabBar
+            x:Name="FloatingNavigation"
+            ActiveRoute="write"
+            HasLeadingAccessory="True"
+            VerticalOptions="End"
+            SectionRequested="OnSectionRequested" />
+    </Grid>
+</ContentPage>

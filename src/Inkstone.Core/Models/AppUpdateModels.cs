@@ -3,6 +3,7 @@ namespace Inkstone.Core.Models;
 public sealed class AppUpdateManifest
 {
     public string Version { get; set; } = string.Empty;
+    public long? VersionCode { get; set; }
     public DateTimeOffset ReleaseDate { get; set; }
     public string ReleaseNotes { get; set; } = string.Empty;
     public string InstallerUrl { get; set; } = string.Empty;

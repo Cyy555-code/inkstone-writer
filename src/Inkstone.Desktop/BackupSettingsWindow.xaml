@@ -1,55 +1,257 @@
 <Window x:Class="Inkstone.Desktop.BackupSettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="备份位置" Width="690" Height="560" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}">
+        Title="备份与网盘" Width="880" Height="680" MinWidth="800" MinHeight="620"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
+        Loaded="Window_Loaded" Closed="Window_Closed">
+    <Window.Resources>
+        <Style x:Key="CloudFolderButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,11" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RowBackground" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="RowBackground" Property="Background" Value="{StaticResource PaperSoftBrush}" /></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="RowBackground" Property="Opacity" Value="0.72" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55" /><Setter Property="Cursor" Value="Arrow" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="84" /><RowDefinition Height="*" /><RowDefinition Height="68" /></Grid.RowDefinitions>
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="自动备份位置" FontSize="20" FontWeight="SemiBold" />
-                <TextBlock Margin="0,5,0,0" Text="选择本地文件夹、OneDrive 或网盘同步目录" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
-            </StackPanel>
-        </Border>
-        <StackPanel Grid.Row="1" Margin="22,20">
-            <Border Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
-                <StackPanel>
-                    <TextBlock Text="备份文件夹" FontSize="12" FontWeight="SemiBold" />
-                    <Grid Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBox x:Name="DirectoryBox" Height="40" Padding="10,7" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
-                        <Button Grid.Column="1" Margin="8,0,0,0" Height="40" Padding="13,0" Style="{StaticResource SecondaryButton}" Click="Browse_Click">
-                            <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8B7;" Margin="0,0,7,0" /><TextBlock Text="选择" /></StackPanel>
-                        </Button>
-                    </Grid>
-                    <TextBlock x:Name="DefaultDirectoryText" Margin="1,8,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextTrimming="CharacterEllipsis" />
-                    <Button Margin="0,11,0,0" HorizontalAlignment="Left" Height="30" Padding="10,0" Style="{StaticResource SecondaryButton}" Content="恢复默认位置" Click="UseDefault_Click" />
+        <Grid.RowDefinitions><RowDefinition Height="92" /><RowDefinition Height="*" /><RowDefinition Height="72" /></Grid.RowDefinitions>
+        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
+            <Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="备份与网盘" FontSize="21" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,6,0,0" Text="本地版本始终优先保存；网盘直连凭据仅进入 Windows 凭据管理器。" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
                 </StackPanel>
-            </Border>
-            <Grid Margin="0,14,0,0">
-                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="14" /><ColumnDefinition /></Grid.ColumnDefinitions>
-                <Border Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
-                    <StackPanel>
-                        <TextBlock Text="版本保留数量" FontSize="12" FontWeight="SemiBold" />
-                        <TextBox x:Name="RetentionBox" Margin="0,10,0,0" Height="38" Width="100" HorizontalAlignment="Left" Padding="10,6" TextAlignment="Center" MaxLength="3" Style="{StaticResource FieldTextBox}" />
-                        <TextBlock Margin="0,7,0,0" Text="保留最近 3 到 500 个完整书库版本" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="2" Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
-                    <StackPanel>
-                        <TextBlock Text="迁移历史版本" FontSize="12" FontWeight="SemiBold" />
-                        <CheckBox x:Name="CopyExistingCheckBox" Margin="0,11,0,0" Content="复制现有备份到新位置" IsChecked="True" />
-                        <TextBlock Margin="0,8,0,0" Text="旧位置文件不会删除，可作为额外回滚副本。" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
+                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="11,7" Background="{StaticResource TealSoftBrush}" CornerRadius="6">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse x:Name="HeaderConnectionDot" Width="6" Height="6" Margin="0,0,7,0" Fill="{StaticResource TealBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="HeaderConnectionText" Text="本机备份" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
                     </StackPanel>
                 </Border>
             </Grid>
-            <TextBlock x:Name="StatusText" Margin="2,13,0,0" Foreground="{StaticResource AccentBrush}" FontSize="10" TextWrapping="Wrap" />
-        </StackPanel>
+        </Border>
+
+        <Grid x:Name="BackupContentGrid" Grid.Row="1" Margin="22,18,22,20" Opacity="0">
+            <Grid.RenderTransform><TranslateTransform Y="8" /></Grid.RenderTransform>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.08*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="0.92*" /></Grid.ColumnDefinitions>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,4,0">
+                    <Border Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <Border Width="36" Height="36" Background="{StaticResource TealSoftBrush}" CornerRadius="7" VerticalAlignment="Top">
+                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE753;" Foreground="{StaticResource TealBrush}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                <TextBlock x:Name="ConnectionProviderText" Text="本机文件夹" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock x:Name="ConnectionModeText" Margin="0,4,0,0" Text="仅保存在本机" Foreground="{StaticResource TealBrush}" FontSize="9" />
+                                <TextBlock x:Name="ConnectionPathText" Margin="0,7,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Margin="0,12,0,0" Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                        <StackPanel>
+                            <TextBlock Text="备份文件夹" FontSize="12" FontWeight="SemiBold" />
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBox x:Name="DirectoryBox" Height="40" Padding="10,7" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" TextChanged="DirectoryBox_TextChanged" />
+                                <Button Grid.Column="1" Margin="8,0,0,0" Height="40" Padding="12,0" Style="{StaticResource SecondaryButton}" Click="Browse_Click" ToolTip="选择备份文件夹">
+                                    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8B7;" Margin="0,0,7,0" /><TextBlock Text="选择" /></StackPanel>
+                                </Button>
+                            </Grid>
+                            <TextBlock x:Name="DefaultDirectoryText" Margin="1,8,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextTrimming="CharacterEllipsis" />
+                            <Grid Margin="0,11,0,0">
+                                <Button HorizontalAlignment="Left" Height="30" Padding="10,0" Style="{StaticResource SecondaryButton}" Content="恢复默认位置" Click="UseDefault_Click" />
+                                <CheckBox x:Name="SyncFolderCheckBox" HorizontalAlignment="Right" VerticalAlignment="Center" Content="这是网盘同步目录" Click="SyncFolderCheckBox_Click" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <Border Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                            <StackPanel>
+                                <TextBlock Text="保留版本" FontSize="11" FontWeight="SemiBold" />
+                                <TextBox x:Name="RetentionBox" Margin="0,9,0,0" Height="38" Width="96" HorizontalAlignment="Left" Padding="10,6" TextAlignment="Center" MaxLength="3" Style="{StaticResource FieldTextBox}" />
+                                <TextBlock Margin="0,7,0,0" Text="最近 3 到 500 个完整书库版本" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                            <StackPanel>
+                                <TextBlock Text="迁移旧版本" FontSize="11" FontWeight="SemiBold" />
+                                <CheckBox x:Name="CopyExistingCheckBox" Margin="0,11,0,0" Content="复制到新位置" IsChecked="True" />
+                                <TextBlock Margin="0,8,0,0" Text="旧目录保留，可继续用于回滚。" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,4,0">
+                    <Border Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="已检测的同步盘" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="CloudDiscoveryText" Margin="0,5,0,0" Text="正在检测本机同步目录…" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                </StackPanel>
+                                <TextBlock HorizontalAlignment="Right" FontFamily="Segoe Fluent Icons" Text="&#xE753;" Foreground="{StaticResource TealBrush}" FontSize="16" VerticalAlignment="Center" />
+                            </Grid>
+                            <ItemsControl x:Name="CloudFolderList" Margin="-6,10,-6,0" Visibility="Collapsed">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource CloudFolderButton}" IsEnabled="{Binding IsWritable}" Click="SelectCloudFolder_Click" ToolTip="{Binding BackupDirectory}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                <Border Width="26" Height="26" Background="{StaticResource TealSoftBrush}" CornerRadius="5">
+                                                    <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE753;" Foreground="{StaticResource TealBrush}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="9,0,8,0">
+                                                    <TextBlock Text="{Binding ProviderName}" FontSize="10" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding StatusText}" Margin="0,3,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="8.5" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="使用" Foreground="{StaticResource TealBrush}" FontSize="9" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border x:Name="NoCloudFolderPanel" Margin="0,12,0,0" Padding="12" Background="{StaticResource PaperSoftBrush}" CornerRadius="6" Visibility="Collapsed">
+                                <TextBlock Text="未检测到已登录的同步盘。仍可手动选择网盘客户端的同步文件夹。" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Margin="0,12,0,0" Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="网盘直连" FontSize="12" FontWeight="SemiBold" />
+                                    <TextBlock Margin="0,4,0,0" Text="无需安装网盘客户端" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                </StackPanel>
+                                <Border x:Name="CloudConnectionStateBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Padding="8,4" Background="{StaticResource PaperSoftBrush}" CornerRadius="5">
+                                    <TextBlock x:Name="CloudConnectionStateText" Text="未连接" Foreground="{StaticResource InkFaintBrush}" FontSize="8.5" FontWeight="SemiBold" />
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Margin="0,12,0,5" Text="服务类型" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                            <ComboBox x:Name="CloudProviderBox" Height="38" Padding="8,4" SelectionChanged="CloudProviderBox_SelectionChanged">
+                                <ComboBoxItem Tag="onedrive" Content="OneDrive · Microsoft Graph" />
+                                <ComboBoxItem Tag="webdav" Content="WebDAV · 坚果云 / NAS / 自建服务" />
+                            </ComboBox>
+
+                            <StackPanel x:Name="OneDriveSettingsPanel" Margin="0,11,0,0">
+                                <TextBlock Text="Microsoft 应用 Client ID" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                <TextBox x:Name="OneDriveClientIdBox" Margin="0,5,0,0" Height="38" Padding="10,7" Style="{StaticResource FieldTextBox}" />
+                                <TextBlock Margin="1,6,0,0" Text="第一版使用设备码登录；Client ID 仅保存在本机，令牌进入 Windows 凭据管理器。" Foreground="{StaticResource InkFaintBrush}" FontSize="8.5" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <StackPanel x:Name="WebDavSettingsPanel" Margin="0,11,0,0" Visibility="Collapsed">
+                                <TextBlock Text="WebDAV 地址" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                <TextBox x:Name="WebDavEndpointBox" Margin="0,5,0,0" Height="38" Padding="10,7" Style="{StaticResource FieldTextBox}" />
+                                <Grid Margin="0,9,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="用户名" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                        <TextBox x:Name="WebDavUserNameBox" Margin="0,5,0,0" Height="38" Padding="10,7" Style="{StaticResource FieldTextBox}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="应用密码" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                        <PasswordBox x:Name="WebDavPasswordBox" Margin="0,5,0,0" Height="38" Padding="10,7" />
+                                    </StackPanel>
+                                </Grid>
+                                <CheckBox x:Name="AllowInsecureWebDavCheckBox" Margin="1,9,0,0" Content="允许可信局域网使用 HTTP" />
+                            </StackPanel>
+
+                            <TextBlock Margin="0,11,0,5" Text="云端文件夹" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                            <TextBox x:Name="RemoteFolderBox" Height="38" Padding="10,7" Style="{StaticResource FieldTextBox}" />
+                            <CheckBox x:Name="CloudAutoUploadCheckBox" Margin="1,10,0,0" Content="本地版本创建后自动上传" IsChecked="True" />
+
+                            <Border x:Name="DeviceAuthorizationPanel" Margin="0,11,0,0" Padding="11" Background="{StaticResource TealSoftBrush}" CornerRadius="6" Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="在 Microsoft 页面输入代码" Foreground="{StaticResource TealBrush}" FontSize="8.5" />
+                                        <TextBlock x:Name="DeviceCodeText" Margin="0,3,0,0" Foreground="{StaticResource TealBrush}" FontSize="17" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Padding="10,0" Height="32" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}" Content="打开验证页" Click="OpenDeviceAuthorization_Click" />
+                                </Grid>
+                            </Border>
+
+                            <TextBlock x:Name="CloudStatusText" Margin="1,10,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
+                            <Grid Margin="0,11,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <Button x:Name="ConnectCloudButton" Height="36" Style="{StaticResource PrimaryButton}" Content="连接并验证" Click="ConnectCloud_Click" />
+                                <Button x:Name="DisconnectCloudButton" Grid.Column="1" Margin="8,0,0,0" Height="36" Padding="12,0" Style="{StaticResource SecondaryButton}" Content="断开" Click="DisconnectCloud_Click" IsEnabled="False" />
+                            </Grid>
+
+                            <Border Margin="0,14,0,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,13,0,0">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="云端版本" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Button HorizontalAlignment="Right" Width="30" Height="30" Style="{StaticResource SecondaryButton}" ToolTip="刷新云端版本" Click="RefreshCloudVersions_Click">
+                                            <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE72C;" FontSize="12" />
+                                        </Button>
+                                    </Grid>
+                                    <ListBox x:Name="CloudVersionList" Margin="0,9,0,0" MaxHeight="156" BorderBrush="{StaticResource LineBrush}" SelectionChanged="CloudVersionList_SelectionChanged">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="4,5">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" FontSize="9.5" FontWeight="SemiBold" />
+                                                        <TextBlock Margin="0,3,0,0" Text="{Binding Meta}" Foreground="{StaticResource InkFaintBrush}" FontSize="8.5" />
+                                                    </StackPanel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding SizeText}" Foreground="{StaticResource InkFaintBrush}" FontSize="8.5" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock x:Name="CloudVersionEmptyText" Margin="1,9,0,0" Text="连接后可查看云端历史版本" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="8" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                        <Button x:Name="DownloadCloudVersionButton" Height="34" Style="{StaticResource SecondaryButton}" Content="下载到本机" Click="DownloadCloudVersion_Click" IsEnabled="False" />
+                                        <Button x:Name="RestoreCloudVersionButton" Grid.Column="2" Height="34" Style="{StaticResource SecondaryButton}" Content="恢复此版本" Click="RestoreCloudVersion_Click" IsEnabled="False" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Margin="0,12,0,0" Padding="15" Background="{StaticResource TealSoftBrush}" BorderBrush="#BFDAD4" BorderThickness="1" CornerRadius="8">
+                        <StackPanel>
+                            <TextBlock Text="同步边界" FontSize="11" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,8,0,0" Text="砚台始终先创建本机完整版本，再异步上传。断网不会影响正文保存；从云端恢复前仍会创建本机安全版本。" Foreground="{StaticResource TealBrush}" FontSize="9" LineHeight="16" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
         <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Button Width="86" Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" />
-                <Button Width="116" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="验证并保存" Click="Save_Click" />
-            </StackPanel>
+            <Grid>
+                <TextBlock x:Name="StatusText" MaxWidth="520" Foreground="{StaticResource AccentBrush}" FontSize="10" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Width="86" Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" />
+                    <Button Width="124" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="验证并保存" Click="Save_Click" />
+                </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

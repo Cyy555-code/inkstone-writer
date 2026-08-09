@@ -3,6 +3,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Inkstone.Core.Models;
 using Inkstone.Core.Services;
 
@@ -285,6 +286,54 @@ Run("自定义备份目录可写入并轮换", () =>
     }
 });
 
+Run("自动发现本机网盘同步目录并建立独立备份路径", () =>
+{
+    var root = Path.Combine(Path.GetTempPath(), "inkstone-cloud-folders", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var oneDrive = Path.Combine(root, "OneDrive");
+        var nutstore = Path.Combine(root, "Nutstore");
+        Directory.CreateDirectory(oneDrive);
+        Directory.CreateDirectory(nutstore);
+        var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["USERPROFILE"] = root,
+            ["OneDrive"] = oneDrive,
+            ["APPDATA"] = Path.Combine(root, "AppData", "Roaming"),
+            ["LOCALAPPDATA"] = Path.Combine(root, "AppData", "Local"),
+        };
+
+        var candidates = CloudSyncFolderDiscoveryService.Discover(root, environment);
+        Assert(candidates.Count(candidate => candidate.ProviderId == "onedrive") == 1,
+            "OneDrive 环境变量和默认目录产生了重复候选项");
+        Assert(candidates.Any(candidate => candidate.ProviderId == "nutstore" && candidate.IsWritable),
+            "没有发现可写的坚果云同步目录");
+        var selected = candidates.Single(candidate => candidate.ProviderId == "onedrive");
+        Assert(selected.BackupDirectory == Path.Combine(oneDrive, CloudSyncFolderDiscoveryService.BackupFolderName),
+            "网盘候选项没有使用独立备份子目录");
+        Assert(CloudSyncFolderDiscoveryService.FindContainingProvider(
+                   Path.Combine(selected.BackupDirectory, "library-test.json"), candidates)?.ProviderId == "onedrive",
+            "无法识别同步目录内的备份路径");
+
+        var normalized = BackupSettings.Normalize(new BackupSettings
+        {
+            SchemaVersion = 1,
+            DirectoryPath = selected.BackupDirectory,
+            RetentionCount = 18,
+            ConnectionMode = BackupConnectionMode.SyncedFolder,
+            ProviderId = "OneDrive",
+        });
+        Assert(normalized.SchemaVersion == BackupSettings.CurrentSchemaVersion
+               && normalized.ConnectionMode == BackupConnectionMode.SyncedFolder
+               && normalized.ProviderId == "onedrive",
+            "旧版备份设置没有升级或保留网盘连接信息");
+    }
+    finally
+    {
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+    }
+});
+
 Run("写作目标和活动记录可保存并恢复", () =>
 {
     var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
@@ -307,6 +356,12 @@ Run("写作目标和活动记录可保存并恢复", () =>
         Assert(loaded.WritingStatistics.Days.Single().WordsWritten == 1280, "写作活动记录未恢复");
         Assert(File.Exists(Path.Combine(storage.WorkspaceDirectory, "writing-stats.json")), "工作区缺少独立写作统计文件");
 
+        var legacyManifest = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject()
+            ?? throw new InvalidDataException("测试工作区清单 JSON 无效。");
+        legacyManifest["FormatVersion"] = 1;
+        File.WriteAllText(
+            storage.WorkspaceManifestPath,
+            legacyManifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Delete(Path.Combine(storage.WorkspaceDirectory, "writing-stats.json"));
         var migrated = storage.LoadLibraryAsync().GetAwaiter().GetResult();
         Assert(migrated.WritingStatistics.DailyGoal == WritingStatisticsService.DefaultDailyGoal, "旧工作区应补齐默认每日目标");
@@ -357,6 +412,12 @@ Run("AI Token 统计可保存并兼容旧工作区", () =>
         Assert(loaded.AiUsageStatistics.Days.Single().TotalTokens == 3000, "AI Token 统计未恢复");
         Assert(loaded.AiUsageStatistics.Days.Single().Breakdowns.Single().EstimatedCost == 0.006m, "AI 费用统计未恢复");
 
+        var legacyManifest = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject()
+            ?? throw new InvalidDataException("测试工作区清单 JSON 无效。");
+        legacyManifest["FormatVersion"] = 1;
+        File.WriteAllText(
+            storage.WorkspaceManifestPath,
+            legacyManifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Delete(usagePath);
         var migrated = storage.LoadLibraryAsync().GetAwaiter().GetResult();
         Assert(migrated.SchemaVersion == DocumentSchema.CurrentVersion, "旧工作区数据版本未迁移");
@@ -1537,6 +1598,241 @@ Run("自动版本备份支持轮换和恢复", () =>
     }
 });
 
+Run("同步前安全版本恢复原书库身份", () =>
+{
+    var root = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    var localDirectory = Path.Combine(root, "local");
+    var peerDirectory = Path.Combine(root, "peer");
+    var remoteDirectory = Path.Combine(root, "remote");
+    try
+    {
+        var localStorage = new ProjectStorage(localDirectory);
+        var localLibrary = LibraryDocument.FromProject(ProjectDocument.CreateBlank("本机书库"));
+        localLibrary.ActiveProject.ActiveChapter.Content = "本机早期原稿";
+        localStorage.SaveLibrary(localLibrary);
+        CopyDirectory(localStorage.WorkspaceDirectory, Path.Combine(peerDirectory, "Workspace"));
+        var peerSnapshot = new WorkspaceSyncService(new ProjectStorage(peerDirectory))
+            .CreateSnapshotAsync().GetAwaiter().GetResult();
+
+        localLibrary.ActiveProject.ActiveChapter.Content = "本机原稿";
+        localStorage.SaveLibrary(localLibrary);
+        var localSync = new WorkspaceSyncService(localStorage);
+        var original = localSync.CreateSnapshotAsync().GetAwaiter().GetResult();
+        var backups = new LibraryBackupService(
+            localStorage, retentionCount: 3, minimumInterval: TimeSpan.Zero);
+        var backup = backups.CreateAsync(
+            localLibrary, "before-sync", force: true).GetAwaiter().GetResult();
+        Assert(backup is not null, "同步前安全版本没有创建。");
+
+        var remoteStorage = new ProjectStorage(remoteDirectory);
+        var remoteLibrary = LibraryDocument.FromProject(ProjectDocument.CreateBlank("远端书库"));
+        remoteLibrary.ActiveProject.ActiveChapter.Content = "远端原稿";
+        remoteStorage.SaveLibrary(remoteLibrary);
+        var remote = new WorkspaceSyncService(remoteStorage)
+            .CreateSnapshotAsync().GetAwaiter().GetResult();
+
+        var adopted = localSync.ApplySnapshotAsync(
+            remote, adoptDifferentWorkspace: true).GetAwaiter().GetResult();
+        Assert(adopted.Outcome == WorkspaceSyncOutcome.WorkspaceAdopted,
+            "不同书库没有被明确接管。");
+        Assert(localSync.CreateSnapshotAsync().GetAwaiter().GetResult().WorkspaceId == remote.WorkspaceId,
+            "接管后没有切换到远端书库身份。");
+
+        var restored = backups.RestoreAsync(backup!).GetAwaiter().GetResult();
+        var restoredSnapshot = localSync.CreateSnapshotAsync().GetAwaiter().GetResult();
+        Assert(restored.ActiveProject.Title == "本机书库"
+               && restored.ActiveProject.ActiveChapter.Content == "本机原稿",
+            "安全版本没有恢复本机书稿。");
+        Assert(restoredSnapshot.WorkspaceId == original.WorkspaceId,
+            "安全版本没有恢复原书库身份。");
+        Assert(restoredSnapshot.ContentHash == original.ContentHash,
+            "恢复后的书库内容没有回到原修订。");
+        Assert(restoredSnapshot.RevisionContentHashes.SequenceEqual(original.RevisionContentHashes),
+            "安全版本没有恢复完整修订链。");
+        Assert(localSync.InspectSnapshotAsync(peerSnapshot).GetAwaiter().GetResult().Prediction
+               == WorkspaceSyncPrediction.LocalAhead,
+            "恢复后无法识别仍停留在父修订的同书库设备。");
+    }
+    finally
+    {
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+    }
+});
+
+Run("旧版安全版本可恢复为单点修订基线", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("旧版安全版本"));
+        library.ActiveProject.ActiveChapter.Content = "第一版正文";
+        storage.SaveLibrary(library);
+        library.ActiveProject.ActiveChapter.Content = "第二版正文";
+        storage.SaveLibrary(library);
+
+        var sync = new WorkspaceSyncService(storage);
+        var expected = sync.CreateSnapshotAsync().GetAwaiter().GetResult();
+        var backups = new LibraryBackupService(
+            storage, retentionCount: 3, minimumInterval: TimeSpan.Zero);
+        var backup = backups.CreateAsync(
+            library, "legacy-v1", force: true).GetAwaiter().GetResult()
+            ?? throw new InvalidOperationException("旧版兼容测试没有创建安全版本。");
+
+        var document = JsonNode.Parse(File.ReadAllText(backup.Path))?.AsObject()
+            ?? throw new InvalidDataException("安全版本 JSON 无效。");
+        document["BackupFormatVersion"] = 1;
+        document.Remove("Revisions");
+        File.WriteAllText(
+            backup.Path,
+            document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        library.ActiveProject.ActiveChapter.Content = "恢复前的新正文";
+        storage.SaveLibrary(library);
+        var restored = backups.RestoreAsync(backup).GetAwaiter().GetResult();
+        var restoredSnapshot = sync.CreateSnapshotAsync().GetAwaiter().GetResult();
+
+        Assert(restored.ActiveProject.ActiveChapter.Content == "第二版正文",
+            "旧版安全版本没有恢复正文。");
+        Assert(restoredSnapshot.WorkspaceId == expected.WorkspaceId
+               && restoredSnapshot.RevisionId == expected.RevisionId,
+            "旧版安全版本没有恢复原书库和 head 身份。");
+        Assert(restoredSnapshot.ParentRevisionId.Length == 0
+               && restoredSnapshot.RevisionContentHashes.Count == 1,
+            "缺少修订链的旧版安全版本没有恢复为单点基线。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("安全版本拒绝映射到同一路径的修订标识", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("修订路径校验"));
+        storage.SaveLibrary(library);
+        library.ActiveProject.ActiveChapter.Content = "第二个修订";
+        storage.SaveLibrary(library);
+        var backups = new LibraryBackupService(
+            storage, retentionCount: 3, minimumInterval: TimeSpan.Zero);
+        var backup = backups.CreateAsync(
+            library, "revision-path", force: true).GetAwaiter().GetResult()
+            ?? throw new InvalidOperationException("修订路径测试没有创建安全版本。");
+
+        var document = JsonNode.Parse(File.ReadAllText(backup.Path))?.AsObject()
+            ?? throw new InvalidDataException("安全版本 JSON 无效。");
+        var head = document["Head"]?.AsObject()
+            ?? throw new InvalidDataException("安全版本缺少 head。");
+        var revisions = document["Revisions"]?.AsArray()
+            ?? throw new InvalidDataException("安全版本缺少修订链。");
+        var first = revisions[0]?.AsObject()
+            ?? throw new InvalidDataException("安全版本缺少 head 修订。");
+        var second = revisions[1]?.AsObject()
+            ?? throw new InvalidDataException("安全版本缺少父修订。");
+        head["RevisionId"] = "case-collision";
+        head["ParentRevisionId"] = "CASE-COLLISION";
+        first["RevisionId"] = "case-collision";
+        first["ParentRevisionId"] = "CASE-COLLISION";
+        second["RevisionId"] = "CASE-COLLISION";
+        second["ParentRevisionId"] = string.Empty;
+        File.WriteAllText(
+            backup.Path,
+            document.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        var rejected = false;
+        try { _ = backups.RestoreAsync(backup).GetAwaiter().GetResult(); }
+        catch (InvalidDataException) { rejected = true; }
+        Assert(rejected, "大小写冲突的修订文件路径被安全版本恢复接受。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("恢复最旧版本时先保留目标并创建安全版本", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("版本 1"));
+        storage.SaveLibrary(library);
+        var backups = new LibraryBackupService(
+            storage, retentionCount: 3, minimumInterval: TimeSpan.Zero);
+        for (var index = 1; index <= 3; index++)
+        {
+            library.ActiveProject.Title = $"版本 {index}";
+            storage.SaveLibrary(library);
+            _ = backups.CreateAsync(library, "test", force: true).GetAwaiter().GetResult();
+        }
+
+        var oldest = backups.ListBackups().Last();
+        library.ActiveProject.Title = "恢复前当前版本";
+        storage.SaveLibrary(library);
+        var restored = backups.RestoreWithSafetyBackupAsync(
+            oldest,
+            library).GetAwaiter().GetResult();
+
+        Assert(restored.ActiveProject.Title == "版本 1", "没有恢复到选中的最旧版本。");
+        Assert(File.Exists(oldest.Path), "创建恢复前安全版本时删除了选中的目标版本。");
+        Assert(backups.ListBackups().Any(item => item.Reason == "before-restore"),
+            "恢复前没有创建新的安全版本。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("原子导出在异常和取消后清理临时文件", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        Directory.CreateDirectory(directory);
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("临时文件清理"));
+        var blockedTarget = Path.Combine(directory, "blocked-target.json");
+        Directory.CreateDirectory(blockedTarget);
+
+        var failed = false;
+        try { storage.ExportLibraryBackupAsync(library, blockedTarget).GetAwaiter().GetResult(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { failed = true; }
+        Assert(failed, "目录目标没有触发原子导出失败。");
+        Assert(!Directory.EnumerateFiles(
+                directory, "blocked-target.json.*.tmp", SearchOption.TopDirectoryOnly).Any(),
+            "原子导出异常后遗留了临时文件。");
+
+        var cancelledTarget = Path.Combine(directory, "cancelled.json");
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var cancelled = false;
+        try
+        {
+            storage.ExportLibraryBackupAsync(
+                library, cancelledTarget, cancellation.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            cancelled = true;
+        }
+        Assert(cancelled, "原子导出没有传播用户取消。");
+        Assert(!File.Exists(cancelledTarget)
+               && !Directory.EnumerateFiles(
+                   directory, "cancelled.json.*.tmp", SearchOption.TopDirectoryOnly).Any(),
+            "原子导出取消后遗留了目标或临时文件。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
 Run("Workspace stores projects as independently writable files", () =>
 {
     var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
@@ -1589,6 +1885,334 @@ Run("Workspace does not rewrite unchanged chapters", () =>
         storage.SaveLibrary(library);
         Assert(File.GetLastWriteTimeUtc(unchangedPath) == timestampBefore, "An unchanged chapter was rewritten.");
         Assert(storage.LoadLibraryAsync().GetAwaiter().GetResult().ActiveProject.Chapters[1].Content == "after", "The changed chapter was not saved.");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("同一规范化目录的多个存储实例串行提交", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var firstStorage = new ProjectStorage(directory);
+        var project = ProjectDocument.CreateBlank("并发基线");
+        for (var index = 1; index <= 10; index++)
+        {
+            project.Chapters.Add(new Chapter
+            {
+                Title = $"章节 {index}",
+                VolumeId = project.Volumes[0].Id,
+                Content = "baseline",
+            });
+        }
+        firstStorage.SaveLibrary(LibraryDocument.FromProject(project));
+
+        var secondStorage = new ProjectStorage(Path.Combine(directory, "."));
+        var firstLibrary = firstStorage.LoadLibraryAsync().GetAwaiter().GetResult();
+        var secondLibrary = secondStorage.LoadLibraryAsync().GetAwaiter().GetResult();
+        firstLibrary.ActiveProject.Title = "写入方 A";
+        secondLibrary.ActiveProject.Title = "写入方 B";
+        for (var index = 0; index < firstLibrary.ActiveProject.Chapters.Count; index++)
+        {
+            firstLibrary.ActiveProject.Chapters[index].Content =
+                $"A-{index}:" + new string('A', 64 * 1024);
+            secondLibrary.ActiveProject.Chapters[index].Content =
+                $"B-{index}:" + new string('B', 64 * 1024);
+        }
+
+        using var ready = new CountdownEvent(2);
+        using var start = new ManualResetEventSlim(false);
+        var firstSave = Task.Run(async () =>
+        {
+            ready.Signal();
+            start.Wait();
+            await firstStorage.SaveLibraryAsync(firstLibrary);
+        });
+        var secondSave = Task.Run(async () =>
+        {
+            ready.Signal();
+            start.Wait();
+            await secondStorage.SaveLibraryAsync(secondLibrary);
+        });
+        ready.Wait();
+        start.Set();
+        Task.WhenAll(firstSave, secondSave).GetAwaiter().GetResult();
+
+        var loaded = firstStorage.LoadLibraryAsync().GetAwaiter().GetResult();
+        var expectedPrefix = loaded.ActiveProject.Title == "写入方 A" ? "A-" : "B-";
+        Assert(loaded.ActiveProject.Title is "写入方 A" or "写入方 B",
+            "跨实例并发保存产生了未知书库状态。");
+        Assert(loaded.ActiveProject.Chapters.Select((chapter, index) => (chapter, index))
+                .All(item => item.chapter.Content.StartsWith(
+                    $"{expectedPrefix}{item.index}:", StringComparison.Ordinal)),
+            "跨实例并发保存混合了两个事务的章节。");
+        Assert(!Directory.Exists(firstStorage.WorkspaceDirectory + ".transaction"),
+            "跨实例并发保存后残留活动事务目录。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("Workspace rolls back an interrupted multi-file commit", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("Transactional save"));
+        library.ActiveProject.ActiveChapter.Content = "stable chapter";
+        storage.SaveLibrary(library);
+
+        var chapterPath = Path.Combine(
+            storage.WorkspaceDirectory,
+            "projects",
+            library.ActiveProject.Id,
+            "chapters",
+            library.ActiveProject.ActiveChapter.Id + ".json");
+        var chapterRelativePath = Path.GetRelativePath(storage.WorkspaceDirectory, chapterPath);
+        var uncommittedRelativePath = Path.Combine(
+            "projects", library.ActiveProject.Id, "chapters", "uncommitted.json");
+        var uncommittedPath = Path.Combine(storage.WorkspaceDirectory, uncommittedRelativePath);
+        var transactionRoot = storage.WorkspaceDirectory + ".transaction";
+        var chapterBackupPath = Path.Combine(transactionRoot, "files", chapterRelativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(chapterBackupPath)!);
+        File.Copy(chapterPath, chapterBackupPath);
+        File.WriteAllText(
+            Path.Combine(transactionRoot, "journal.json"),
+            JsonSerializer.Serialize(new
+            {
+                Entries = new[]
+                {
+                    new { RelativePath = chapterRelativePath, Existed = true },
+                    new { RelativePath = uncommittedRelativePath, Existed = false },
+                },
+            }));
+
+        File.WriteAllText(chapterPath, "{\"Id\":\"partially-written\"}");
+        Directory.CreateDirectory(Path.GetDirectoryName(uncommittedPath)!);
+        File.WriteAllText(uncommittedPath, "partial new file");
+
+        var recovered = storage.LoadLibraryAsync().GetAwaiter().GetResult();
+        Assert(recovered.ActiveProject.ActiveChapter.Content == "stable chapter",
+            "启动恢复没有回滚已覆盖的章节。");
+        Assert(!File.Exists(uncommittedPath), "启动恢复没有移除未提交的新文件。");
+        Assert(!Directory.Exists(transactionRoot), "完成回滚后仍残留事务目录。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("Workspace never rolls back a committed transaction during cleanup", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("Committed save"));
+        library.ActiveProject.ActiveChapter.Content = "old content";
+        storage.SaveLibrary(library);
+        var chapterPath = Path.Combine(
+            storage.WorkspaceDirectory,
+            "projects",
+            library.ActiveProject.Id,
+            "chapters",
+            library.ActiveProject.ActiveChapter.Id + ".json");
+        var chapterRelativePath = Path.GetRelativePath(storage.WorkspaceDirectory, chapterPath);
+        var oldChapter = File.ReadAllBytes(chapterPath);
+
+        library.ActiveProject.ActiveChapter.Content = "committed content";
+        storage.SaveLibrary(library);
+        var transactionRoot = storage.WorkspaceDirectory + ".transaction";
+        var backupPath = Path.Combine(transactionRoot, "files", chapterRelativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
+        File.WriteAllBytes(backupPath, oldChapter);
+        File.WriteAllText(
+            Path.Combine(transactionRoot, "journal.json"),
+            JsonSerializer.Serialize(new
+            {
+                Entries = new[]
+                {
+                    new { RelativePath = chapterRelativePath, Existed = true },
+                },
+            }));
+        File.WriteAllText(Path.Combine(transactionRoot, "committed"), "committed");
+
+        var loaded = storage.LoadLibraryAsync().GetAwaiter().GetResult();
+        Assert(loaded.ActiveProject.ActiveChapter.Content == "committed content",
+            "清理残留导致已提交保存被错误回滚。");
+        Assert(!Directory.Exists(transactionRoot), "已提交事务没有退出固定恢复路径。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("Workspace rejects content that no longer matches its revision", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("Hash validation"));
+        library.ActiveProject.ActiveChapter.Content = "recorded content";
+        storage.SaveLibrary(library);
+
+        var chapterPath = Path.Combine(
+            storage.WorkspaceDirectory,
+            "projects",
+            library.ActiveProject.Id,
+            "chapters",
+            library.ActiveProject.ActiveChapter.Id + ".json");
+        var chapter = JsonNode.Parse(File.ReadAllText(chapterPath))?.AsObject()
+            ?? throw new InvalidDataException("测试章节 JSON 无效。");
+        chapter[nameof(Chapter.Content)] = "unrecorded content";
+        File.WriteAllText(
+            chapterPath,
+            chapter.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        var rejected = false;
+        try { _ = storage.LoadLibraryAsync().GetAwaiter().GetResult(); }
+        catch (InvalidDataException) { rejected = true; }
+        Assert(rejected, "修订哈希不匹配的工作区被当成正常书库载入。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("Format 1 workspace migrates to a verified format 2 revision", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("Legacy workspace"));
+        library.ActiveProject.ActiveChapter.Content = "content recorded by the old writer";
+        storage.SaveLibrary(library);
+
+        var manifest = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject()
+            ?? throw new InvalidDataException("测试工作区清单 JSON 无效。");
+        var workspaceId = manifest["WorkspaceId"]?.GetValue<string>() ?? string.Empty;
+        var oldHeadId = manifest["HeadRevisionId"]?.GetValue<string>() ?? string.Empty;
+        var oldRevisionPath = Path.Combine(storage.WorkspaceDirectory, "changes", oldHeadId + ".json");
+        var oldRevisionBytes = File.ReadAllBytes(oldRevisionPath);
+        manifest["FormatVersion"] = 1;
+        File.WriteAllText(
+            storage.WorkspaceManifestPath,
+            manifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        var chapterPath = Path.Combine(
+            storage.WorkspaceDirectory,
+            "projects",
+            library.ActiveProject.Id,
+            "chapters",
+            library.ActiveProject.ActiveChapter.Id + ".json");
+        var chapter = JsonNode.Parse(File.ReadAllText(chapterPath))?.AsObject()
+            ?? throw new InvalidDataException("测试章节 JSON 无效。");
+        chapter[nameof(Chapter.Content)] = "legacy content with an obsolete hash";
+        File.WriteAllText(
+            chapterPath,
+            chapter.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        var migrated = storage.LoadLibraryAsync().GetAwaiter().GetResult();
+        Assert(migrated.ActiveProject.ActiveChapter.Content == "legacy content with an obsolete hash",
+            "Format 1 迁移丢失了旧工作区正文。");
+
+        var upgradedManifest = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject()
+            ?? throw new InvalidDataException("迁移后的工作区清单 JSON 无效。");
+        var newHeadId = upgradedManifest["HeadRevisionId"]?.GetValue<string>() ?? string.Empty;
+        Assert(upgradedManifest["FormatVersion"]?.GetValue<int>() == 2,
+            "Format 1 工作区没有升级到 format 2。");
+        Assert(upgradedManifest["WorkspaceId"]?.GetValue<string>() == workspaceId,
+            "工作区格式迁移改变了同步身份。");
+        Assert(newHeadId.Length > 0 && newHeadId != oldHeadId,
+            "工作区格式迁移没有生成新的受校验修订。");
+        Assert(File.Exists(oldRevisionPath) && File.ReadAllBytes(oldRevisionPath).SequenceEqual(oldRevisionBytes),
+            "工作区格式迁移修改或删除了旧修订。");
+
+        var newHead = JsonNode.Parse(File.ReadAllText(Path.Combine(
+            storage.WorkspaceDirectory, "changes", newHeadId + ".json")))?.AsObject()
+            ?? throw new InvalidDataException("迁移后的工作区修订 JSON 无效。");
+        Assert(newHead["ParentRevisionId"]?.GetValue<string>() == oldHeadId,
+            "迁移修订没有保留旧 head 作为父节点。");
+
+        var reloaded = storage.LoadLibraryAsync().GetAwaiter().GetResult();
+        Assert(reloaded.ActiveProject.ActiveChapter.Content == migrated.ActiveProject.ActiveChapter.Content,
+            "Format 2 工作区无法通过第二次严格加载。");
+        var reloadedManifest = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject();
+        Assert(reloadedManifest?["HeadRevisionId"]?.GetValue<string>() == newHeadId,
+            "第二次严格加载意外生成了额外修订。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("Format 2 missing compatibility files cannot bypass hash validation", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("Strict workspace"));
+        library.ActiveProject.ActiveChapter.Content = "recorded content";
+        storage.SaveLibrary(library);
+
+        File.Delete(Path.Combine(storage.WorkspaceDirectory, "ai-tasks.json"));
+        var chapterPath = Path.Combine(
+            storage.WorkspaceDirectory,
+            "projects",
+            library.ActiveProject.Id,
+            "chapters",
+            library.ActiveProject.ActiveChapter.Id + ".json");
+        var chapter = JsonNode.Parse(File.ReadAllText(chapterPath))?.AsObject()
+            ?? throw new InvalidDataException("测试章节 JSON 无效。");
+        chapter[nameof(Chapter.Content)] = "unrecorded content";
+        File.WriteAllText(
+            chapterPath,
+            chapter.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        var rejected = false;
+        try { _ = storage.LoadLibraryAsync().GetAwaiter().GetResult(); }
+        catch (InvalidDataException) { rejected = true; }
+        Assert(rejected, "Format 2 工作区通过删除兼容文件绕过了修订哈希校验。");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("Format 2 repairs hash-equivalent compatibility files without advancing head", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        storage.SaveLibrary(LibraryDocument.FromProject(ProjectDocument.CreateBlank("Repair defaults")));
+        var before = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject()
+            ?? throw new InvalidDataException("测试工作区清单 JSON 无效。");
+        var headId = before["HeadRevisionId"]?.GetValue<string>() ?? string.Empty;
+        var tasksPath = Path.Combine(storage.WorkspaceDirectory, "ai-tasks.json");
+        File.Delete(tasksPath);
+
+        _ = storage.LoadLibraryAsync().GetAwaiter().GetResult();
+
+        var after = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject()
+            ?? throw new InvalidDataException("修复后的工作区清单 JSON 无效。");
+        Assert(File.Exists(tasksPath), "Format 2 没有补回内容等价的兼容文件。");
+        Assert(after["HeadRevisionId"]?.GetValue<string>() == headId,
+            "补回内容等价的兼容文件不应生成新修订。");
     }
     finally
     {
@@ -1913,6 +2537,149 @@ Run("Synchronization interrupts imported active AI tasks", () =>
     }
 });
 
+Run("Synchronization fast-forwards past an imported AI task recovery", () =>
+{
+    var root = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    var localDirectory = Path.Combine(root, "local");
+    var remoteDirectory = Path.Combine(root, "remote");
+    try
+    {
+        var localStorage = new ProjectStorage(localDirectory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("Recovered task lineage"));
+        localStorage.SaveLibrary(library);
+        CopyDirectory(localStorage.WorkspaceDirectory, Path.Combine(remoteDirectory, "Workspace"));
+
+        var remoteStorage = new ProjectStorage(remoteDirectory);
+        var remoteLibrary = remoteStorage.LoadLibraryAsync().GetAwaiter().GetResult();
+        var remoteTask = new AiTaskRecord
+        {
+            ProjectId = remoteLibrary.ActiveProject.Id,
+            ChapterId = remoteLibrary.ActiveProject.ActiveChapter.Id,
+            Type = AiTaskType.Review,
+            Status = AiTaskStatus.Running,
+            Title = "Remote running review",
+            StartedAt = DateTimeOffset.Parse("2026-08-08T09:00:00+08:00"),
+        };
+        remoteLibrary.AiTasks.Add(remoteTask);
+        remoteStorage.SaveLibrary(remoteLibrary);
+
+        var localSync = new WorkspaceSyncService(localStorage);
+        var firstPackage = new WorkspaceSyncService(remoteStorage).CreateSnapshotAsync().GetAwaiter().GetResult();
+        var firstResult = localSync.ApplySnapshotAsync(firstPackage).GetAwaiter().GetResult();
+        Assert(firstResult.Outcome == WorkspaceSyncOutcome.FastForward, "Initial active-task package did not fast-forward.");
+        Assert(firstResult.Library.AiTasks.Single(task => task.Id == remoteTask.Id).Status == AiTaskStatus.Interrupted,
+            "The imported active task was not recovered locally.");
+
+        remoteLibrary.ActiveProject.ActiveChapter.Content = "remote chapter completed after the review";
+        AiTaskCenterService.Complete(
+            remoteTask,
+            "Remote review completed",
+            DateTimeOffset.Parse("2026-08-08T09:10:00+08:00"));
+        remoteStorage.SaveLibrary(remoteLibrary);
+        var completedPackage = new WorkspaceSyncService(remoteStorage).CreateSnapshotAsync().GetAwaiter().GetResult();
+
+        var inspection = localSync.InspectSnapshotAsync(completedPackage).GetAwaiter().GetResult();
+        Assert(inspection.Prediction == WorkspaceSyncPrediction.FastForward,
+            "A local imported-task recovery forced a later remote revision to diverge.");
+        var completedResult = localSync.ApplySnapshotAsync(completedPackage).GetAwaiter().GetResult();
+        Assert(completedResult.Outcome == WorkspaceSyncOutcome.FastForward,
+            "The completed remote task revision did not fast-forward.");
+        Assert(completedResult.Library.Projects.Count == 1,
+            "Task recovery created an unnecessary project conflict copy.");
+        Assert(completedResult.Library.ActiveProject.ActiveChapter.Content == "remote chapter completed after the review",
+            "The later remote chapter change was not accepted.");
+        Assert(completedResult.Library.AiTasks.Single(task => task.Id == remoteTask.Id).Status == AiTaskStatus.Completed,
+            "The remote terminal task state was not accepted.");
+
+        var localSnapshot = localSync.CreateSnapshotAsync().GetAwaiter().GetResult();
+        Assert(localSnapshot.ContentHash == completedPackage.ContentHash,
+            "The recovered device did not converge to the completed remote revision.");
+    }
+    finally
+    {
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+    }
+});
+
+Run("Synchronization remaps AI tasks to divergent project copies", () =>
+{
+    var root = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    var localDirectory = Path.Combine(root, "local");
+    var remoteDirectory = Path.Combine(root, "remote");
+    try
+    {
+        var localStorage = new ProjectStorage(localDirectory);
+        var library = LibraryDocument.FromProject(ProjectDocument.CreateBlank("Task location conflict"));
+        localStorage.SaveLibrary(library);
+        CopyDirectory(localStorage.WorkspaceDirectory, Path.Combine(remoteDirectory, "Workspace"));
+
+        var remoteStorage = new ProjectStorage(remoteDirectory);
+        var remoteLibrary = remoteStorage.LoadLibraryAsync().GetAwaiter().GetResult();
+        var remoteProjectId = remoteLibrary.ActiveProject.Id;
+        var remoteChapterId = remoteLibrary.ActiveProject.ActiveChapter.Id;
+        var sharedTask = new AiTaskRecord
+        {
+            ProjectId = remoteProjectId,
+            ChapterId = remoteChapterId,
+            Type = AiTaskType.Outline,
+            Status = AiTaskStatus.Running,
+            Title = "Shared remote outline",
+        };
+        remoteLibrary.AiTasks.Add(sharedTask);
+        remoteStorage.SaveLibrary(remoteLibrary);
+
+        var localSync = new WorkspaceSyncService(localStorage);
+        var activePackage = new WorkspaceSyncService(remoteStorage).CreateSnapshotAsync().GetAwaiter().GetResult();
+        _ = localSync.ApplySnapshotAsync(activePackage).GetAwaiter().GetResult();
+
+        var locallyEdited = localStorage.LoadLibraryAsync().GetAwaiter().GetResult();
+        locallyEdited.ActiveProject.ActiveChapter.Content = "local branch";
+        localStorage.SaveLibrary(locallyEdited);
+
+        remoteLibrary.ActiveProject.ActiveChapter.Content = "remote branch";
+        AiTaskCenterService.Complete(sharedTask, "Remote outline completed");
+        var remoteOnlyTask = new AiTaskRecord
+        {
+            ProjectId = remoteProjectId,
+            ChapterId = remoteChapterId,
+            Type = AiTaskType.Consistency,
+            Status = AiTaskStatus.Completed,
+            Title = "Remote-only consistency check",
+            CompletedAt = DateTimeOffset.Parse("2026-08-08T10:00:00+08:00"),
+        };
+        remoteLibrary.AiTasks.Add(remoteOnlyTask);
+        remoteStorage.SaveLibrary(remoteLibrary);
+        var divergedPackage = new WorkspaceSyncService(remoteStorage).CreateSnapshotAsync().GetAwaiter().GetResult();
+
+        var result = localSync.ApplySnapshotAsync(divergedPackage).GetAwaiter().GetResult();
+        Assert(result.Outcome == WorkspaceSyncOutcome.ConflictsPreserved,
+            "Independent story edits were not preserved as a conflict.");
+        var conflictProject = result.Library.Projects.Single(project =>
+            project.Title.Contains("sync conflict", StringComparison.OrdinalIgnoreCase));
+        Assert(conflictProject.ActiveChapter.Content == "remote branch",
+            "The remote conflict copy lost its chapter content.");
+
+        var mergedSharedTask = result.Library.AiTasks.Single(task => task.Id == sharedTask.Id);
+        Assert(mergedSharedTask.Status == AiTaskStatus.Completed,
+            "The terminal version of a recovered task was ignored during divergence.");
+        Assert(mergedSharedTask.ProjectId == conflictProject.Id
+               && mergedSharedTask.ChapterId == conflictProject.ActiveChapter.Id,
+            "The updated task was not remapped to the remote project copy.");
+        var mergedRemoteOnlyTask = result.Library.AiTasks.Single(task => task.Id == remoteOnlyTask.Id);
+        Assert(mergedRemoteOnlyTask.ProjectId == conflictProject.Id
+               && mergedRemoteOnlyTask.ChapterId == conflictProject.ActiveChapter.Id,
+            "A newly imported task was not remapped to the remote project copy.");
+
+        var reloaded = localStorage.LoadLibraryAsync().GetAwaiter().GetResult();
+        Assert(reloaded.AiTasks.Single(task => task.Id == sharedTask.Id).ProjectId == conflictProject.Id,
+            "The remapped task location did not round-trip through storage.");
+    }
+    finally
+    {
+        if (Directory.Exists(root)) Directory.Delete(root, true);
+    }
+});
+
 Run("Synchronization preflight rejects corrupted packages", () =>
 {
     var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
@@ -1936,6 +2703,7 @@ Run("Synchronization preflight rejects corrupted packages", () =>
         Assert(invalidJsonRejected, "Invalid synchronization JSON was accepted.");
 
         var tampered = service.CreateSnapshotAsync().GetAwaiter().GetResult();
+        Assert(tampered.FormatVersion == 1, "测试同步包不再覆盖 format 1 兼容路径。");
         tampered.Library.ActiveProject.ActiveChapter.Content = "tampered after hashing";
         var invalidHashRejected = false;
         try
@@ -2283,12 +3051,21 @@ Run("Current schema review settings, creative plan and AI tasks round-trip", () 
             "Enhanced foreshadowing fields did not round-trip.");
         Assert(loaded.AiTasks.Count == 1 && loaded.AiTasks[0].Status == AiTaskStatus.Completed, "AI task history did not round-trip.");
 
+        var legacyManifest = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject()
+            ?? throw new InvalidDataException("测试工作区清单 JSON 无效。");
+        legacyManifest["FormatVersion"] = 1;
+        File.WriteAllText(
+            storage.WorkspaceManifestPath,
+            legacyManifest.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         File.Delete(Path.Combine(projectRoot, "review-settings.json"));
         File.Delete(Path.Combine(projectRoot, "planning.json"));
         File.Delete(Path.Combine(storage.WorkspaceDirectory, "ai-tasks.json"));
         var migrated = storage.LoadLibraryAsync().GetAwaiter().GetResult();
         Assert(migrated.ActiveProject.ProofreadingSettings.DetectCommonTypos, "Old workspaces did not receive default proofreading rules.");
         Assert(migrated.ActiveProject.CreativePlan.Timeline.Count == 0 && migrated.AiTasks.Count == 0, "Old workspace defaults were not restored.");
+        var migratedManifest = JsonNode.Parse(File.ReadAllText(storage.WorkspaceManifestPath))?.AsObject();
+        Assert(migratedManifest?["FormatVersion"]?.GetValue<int>() == 2,
+            "兼容字段补全后没有升级工作区格式。");
     }
     finally
     {
@@ -2470,6 +3247,99 @@ Run("DOCX 稿件导入读取标题样式和正文", () =>
     }
 });
 
+Run("稿件章节可加入当前小说并合并同名分卷", () =>
+{
+    var current = ProjectDocument.CreateBlank("当前小说");
+    current.Volumes[0].Title = "第一卷";
+    current.Chapters[0].Content = "原有正文";
+    var import = ManuscriptImportService.ParseText("""
+        第一卷
+        第一章 新来信
+        雾中送来一封新信。
+
+        第二卷
+        第二章 潮声
+        潮声从旧码头传来。
+        """, "外部稿件");
+    var result = ManuscriptImportApplicationService.Apply(import, current, new ManuscriptImportPlan
+    {
+        Destination = ManuscriptImportDestination.CurrentProject,
+        VolumePlacement = ManuscriptVolumePlacement.PreserveSourceVolumes,
+        SelectedChapterIds = import.Project.Chapters.Select(chapter => chapter.Id).ToList(),
+    });
+
+    Assert(result.Project == current && result.ImportedChapterCount == 2,
+        $"稿件章节没有加入当前小说：解析 {import.Project.Chapters.Count} 章，应用 {result.ImportedChapterCount} 章");
+    Assert(current.Volumes.Count == 2 && result.CreatedVolumeCount == 1, "同名分卷没有合并或新分卷没有创建");
+    Assert(current.Chapters.Count == 3 && current.ActiveChapter.Title == "新来信", "导入章节顺序或当前章节不正确");
+    Assert(current.Chapters.Skip(1).All(chapter => import.Project.Chapters.All(source => source.Id != chapter.Id)),
+        "导入章节沿用了源稿件 ID");
+    Assert(current.Chapters.Single(chapter => chapter.Title == "潮声").VolumeId == current.Volumes[1].Id,
+        "第二卷章节落入了错误分卷");
+});
+
+Run("稿件可追加或覆盖当前章节并维护审校定位", () =>
+{
+    var current = ProjectDocument.CreateBlank("当前小说");
+    var chapter = current.ActiveChapter;
+    chapter.Content = "旧正文";
+    current.ReviewByChapter[chapter.Id] =
+    [
+        new ReviewIssue { Index = 0, Excerpt = "旧正文", Decision = ReviewIssueDecision.Pending },
+    ];
+    _ = ChapterAnnotationService.Add(chapter, 0, 3, "保留批注");
+    var import = ManuscriptImportService.ParseText("新正文", "单章稿件");
+    var selectedIds = import.Project.Chapters.Select(item => item.Id).ToList();
+
+    var appended = ManuscriptImportApplicationService.Apply(import, current, new ManuscriptImportPlan
+    {
+        Destination = ManuscriptImportDestination.CurrentChapter,
+        ChapterWriteMode = ManuscriptChapterWriteMode.Append,
+        TargetChapterId = chapter.Id,
+        SelectedChapterIds = selectedIds,
+    });
+    Assert(chapter.Content == $"旧正文{Environment.NewLine}{Environment.NewLine}新正文",
+        "稿件正文没有按段落追加到当前章节");
+    Assert(current.ReviewByChapter[chapter.Id].Count == 1 && chapter.Annotations.Single().Start == 0,
+        "追加正文破坏了原有审校结果或批注定位");
+    Assert(!appended.ReplacedChapterContent, "追加模式被错误标记为覆盖");
+
+    var replaced = ManuscriptImportApplicationService.Apply(import, current, new ManuscriptImportPlan
+    {
+        Destination = ManuscriptImportDestination.CurrentChapter,
+        ChapterWriteMode = ManuscriptChapterWriteMode.Replace,
+        TargetChapterId = chapter.Id,
+        SelectedChapterIds = selectedIds,
+    });
+    Assert(chapter.Content == "新正文" && replaced.ReplacedChapterContent, "当前章节正文没有被覆盖");
+    Assert(current.ReviewByChapter[chapter.Id].Count == 0, "覆盖正文后仍保留了失效的审校定位");
+    Assert(chapter.Annotations.Single().Status == AnnotationStatus.NeedsReview,
+        "覆盖正文后没有标记受影响的批注");
+});
+
+Run("稿件可筛选章节后创建独立小说", () =>
+{
+    var current = ProjectDocument.CreateBlank("当前小说");
+    var import = ManuscriptImportService.ParseText("""
+        第一章 保留
+        保留正文。
+
+        第二章 排除
+        排除正文。
+        """, "外部稿件");
+    var result = ManuscriptImportApplicationService.Apply(import, current, new ManuscriptImportPlan
+    {
+        Destination = ManuscriptImportDestination.NewProject,
+        ProjectTitle = "筛选后的小说",
+        SelectedChapterIds = [import.Project.Chapters[0].Id],
+    });
+    Assert(result.Project != current && result.Project.Title == "筛选后的小说", "没有创建独立小说");
+    Assert(result.Project.Chapters.Count == 1 && result.Project.Chapters[0].Title == "保留",
+        "未选择的章节仍被导入新小说");
+    Assert(result.Project.Volumes.Count == 1 && result.Project.ActiveChapterId == result.Project.Chapters[0].Id,
+        "新小说分卷或当前章节无效");
+});
+
 Run("Update manifest checks, downloads and verifies an installer", () =>
 {
     var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
@@ -2480,6 +3350,7 @@ Run("Update manifest checks, downloads and verifies an installer", () =>
         var manifest = new AppUpdateManifest
         {
             Version = "1.5.0",
+            VersionCode = 15,
             ReleaseDate = new DateTimeOffset(2026, 8, 5, 0, 0, 0, TimeSpan.Zero),
             ReleaseNotes = "Update center and editing experience",
             InstallerUrl = "https://updates.example.test/Inkstone-Setup-1.5.0-win-x64.exe",
@@ -2502,12 +3373,19 @@ Run("Update manifest checks, downloads and verifies an installer", () =>
             };
         }));
         using var service = new AppUpdateService(httpClient);
-        var check = service.CheckAsync("https://updates.example.test/update.json", "1.4.0").GetAwaiter().GetResult();
+        var check = service.CheckAsync(
+            "https://updates.example.test/update.json", "1.4.0", 14).GetAwaiter().GetResult();
         Assert(check.IsUpdateAvailable && !check.IsMandatory, "Valid update was not detected.");
         var path = service.DownloadInstallerAsync(check.Manifest, directory).GetAwaiter().GetResult();
         Assert(File.Exists(path), "Verified installer was not retained.");
         Assert(File.ReadAllBytes(path).SequenceEqual(installerBytes), "Downloaded installer content changed.");
         Assert(AppUpdateService.VerifySha256Async(path, sha256).GetAwaiter().GetResult(), "Installer hash verification failed.");
+        Assert(AppUpdateService.VerifyDownloadedPackageAsync(check.Manifest, path).GetAwaiter().GetResult(),
+            "A complete cached installer was not reusable.");
+        check.Manifest.InstallerSizeBytes++;
+        Assert(!AppUpdateService.VerifyDownloadedPackageAsync(check.Manifest, path).GetAwaiter().GetResult(),
+            "A cached installer with the wrong size was reused.");
+        check.Manifest.InstallerSizeBytes--;
         var apkPath = service.DownloadPackageAsync(
             check.Manifest, directory, "Inkstone-Android-1.5.0.apk").GetAwaiter().GetResult();
         Assert(Path.GetFileName(apkPath) == "Inkstone-Android-1.5.0.apk", "Platform package name was not preserved.");
@@ -2520,9 +3398,30 @@ Run("Update manifest checks, downloads and verifies an installer", () =>
         catch (InvalidDataException) { rejected = true; }
         Assert(rejected, "An insecure HTTP update feed was accepted.");
 
+        Assert(
+            AppUpdateService.ValidateUpdateUri("http://127.0.0.1:8765/update.json", "feed").IsLoopback,
+            "The adb reverse loopback feed was rejected.");
+        Assert(
+            AppUpdateService.ValidateUpdateUri("http://localhost:8765/update.json", "feed").IsLoopback,
+            "The localhost update feed was rejected.");
+        foreach (var insecureFeed in new[]
+                 {
+                     "http://updates.example.test/update.json",
+                     "http://192.168.1.20/update.json",
+                     "http://localhost.example.test/update.json",
+                     "http://localhost@updates.example.test/update.json",
+                 })
+        {
+            rejected = false;
+            try { _ = AppUpdateService.ValidateUpdateUri(insecureFeed, "feed"); }
+            catch (InvalidDataException) { rejected = true; }
+            Assert(rejected, $"A non-loopback HTTP update feed was accepted: {insecureFeed}");
+        }
+
         AppUpdateManifest WithMinimumVersion(string minimum) => new()
         {
             Version = manifest.Version,
+            VersionCode = manifest.VersionCode,
             ReleaseDate = manifest.ReleaseDate,
             ReleaseNotes = manifest.ReleaseNotes,
             InstallerUrl = manifest.InstallerUrl,
@@ -2531,6 +3430,137 @@ Run("Update manifest checks, downloads and verifies an installer", () =>
             MinimumSupportedVersion = minimum,
             IsInstallerSigned = manifest.IsInstallerSigned,
         };
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("Update redirects cannot downgrade HTTPS or escape loopback HTTP", () =>
+{
+    var manifest = new AppUpdateManifest
+    {
+        Version = "1.5.0",
+        VersionCode = 15,
+        InstallerUrl = "https://updates.example.test/Inkstone-Android.apk",
+        Sha256 = new string('A', 64),
+    };
+    var json = JsonSerializer.Serialize(manifest, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+    AssertRejectedRedirect(
+        "https://updates.example.test/update.json",
+        "http://127.0.0.1:8765/update.json",
+        "An HTTPS feed redirect was allowed to downgrade to loopback HTTP.");
+    AssertRejectedRedirect(
+        "http://127.0.0.1:8765/update.json",
+        "http://updates.example.test/update.json",
+        "A loopback feed redirect escaped to external HTTP.");
+    AssertRejectedRedirect(
+        "http://127.0.0.1:8765/update.json",
+        "https://updates.example.test/update.json",
+        "A loopback feed redirect escaped the deterministic local channel.");
+
+    void AssertRejectedRedirect(string source, string destination, string failureMessage)
+    {
+        using var client = new HttpClient(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            RequestMessage = new HttpRequestMessage(HttpMethod.Get, destination),
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        }));
+        using var service = new AppUpdateService(client);
+        var rejected = false;
+        try { _ = service.CheckAsync(source, "1.4.0", 14).GetAwaiter().GetResult(); }
+        catch (InvalidDataException) { rejected = true; }
+        Assert(rejected, failureMessage);
+    }
+});
+
+Run("Android update versions require versionName and versionCode to move together", () =>
+{
+    var manifest = CreateManifest("1.5.0", 15);
+    var update = AppUpdateService.CreateCheckResult(manifest, "1.4.0", 14);
+    Assert(update.IsUpdateAvailable, "A consistently newer Android update was not detected.");
+
+    var current = AppUpdateService.CreateCheckResult(CreateManifest("1.4.0", 14), "1.4.0", 14);
+    Assert(!current.IsUpdateAvailable, "The current Android build was incorrectly reported as an update.");
+
+    var missingCodeRejected = false;
+    try { _ = AppUpdateService.CreateCheckResult(CreateManifest("1.5.0", null), "1.4.0", 14); }
+    catch (InvalidDataException) { missingCodeRejected = true; }
+    Assert(missingCodeRejected, "An Android update without versionCode was accepted.");
+
+    var staleCodeRejected = false;
+    try { _ = AppUpdateService.CreateCheckResult(CreateManifest("1.5.0", 14), "1.4.0", 14); }
+    catch (InvalidDataException) { staleCodeRejected = true; }
+    Assert(staleCodeRejected, "A newer versionName with a stale versionCode was accepted.");
+
+    var staleNameRejected = false;
+    try { _ = AppUpdateService.CreateCheckResult(CreateManifest("1.4.0", 15), "1.4.0", 14); }
+    catch (InvalidDataException) { staleNameRejected = true; }
+    Assert(staleNameRejected, "A newer versionCode with a stale versionName was accepted.");
+
+    var desktopCompatible = AppUpdateService.CreateCheckResult(CreateManifest("1.5.0", null), "1.4.0");
+    Assert(desktopCompatible.IsUpdateAvailable, "A legacy Windows manifest without versionCode stopped working.");
+
+    static AppUpdateManifest CreateManifest(string version, long? versionCode) => new()
+    {
+        Version = version,
+        VersionCode = versionCode,
+        InstallerUrl = "https://updates.example.test/Inkstone-Android.apk",
+        Sha256 = new string('A', 64),
+    };
+});
+
+Run("Update download times out only when network progress stalls", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    var manifest = new AppUpdateManifest
+    {
+        Version = "1.5.0",
+        VersionCode = 15,
+        InstallerUrl = "https://updates.example.test/Inkstone-Android.apk",
+        Sha256 = new string('A', 64),
+    };
+    try
+    {
+        using var stalledClient = new HttpClient(new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new StallingReadStream()),
+        }));
+        using var stalledService = new AppUpdateService(stalledClient);
+        var timedOut = false;
+        try
+        {
+            _ = stalledService.DownloadPackageAsync(
+                manifest,
+                directory,
+                "Inkstone-Android-1.5.0.apk",
+                inactivityTimeout: TimeSpan.FromMilliseconds(50)).GetAwaiter().GetResult();
+        }
+        catch (TimeoutException)
+        {
+            timedOut = true;
+        }
+        Assert(timedOut, "A stalled update body did not hit the inactivity timeout.");
+        Assert(!Directory.EnumerateFiles(directory, "*.download").Any(), "A timed-out partial update was not cleaned up.");
+
+        using var userCancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(30));
+        var cancelledByUser = false;
+        try
+        {
+            _ = stalledService.DownloadPackageAsync(
+                manifest,
+                directory,
+                "Inkstone-Android-1.5.0.apk",
+                cancellationToken: userCancellation.Token,
+                inactivityTimeout: TimeSpan.FromSeconds(1)).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            cancelledByUser = true;
+        }
+        Assert(cancelledByUser, "User cancellation was incorrectly converted into a timeout.");
     }
     finally
     {
@@ -2745,6 +3775,430 @@ Run("系列资料工作区拆分存储往返", () =>
     }
 });
 
+Run("番茄章节字数边界遵循公开规则", () =>
+{
+    var provider = new FanqieAssistedPublishingProvider();
+    var project = ProjectDocument.CreateBlank("字数边界测试");
+    var chapter = project.ActiveChapter;
+    chapter.Title = "边界章节";
+
+    chapter.Content = new string('字', 999);
+    var tooShort = provider.ValidateChapter(project, chapter);
+    Assert(!tooShort.CanContinue
+           && tooShort.Issues.Any(issue => issue.Code == "fanqie.chapter.too-short"
+                                           && issue.Severity == PublishingValidationSeverity.Error),
+        "999 字章节应被番茄规则拒绝为过短");
+
+    chapter.Content = new string('字', 1_000);
+    var minimum = provider.ValidateChapter(project, chapter);
+    Assert(minimum.CanContinue
+           && minimum.Issues.All(issue => issue.Code != "fanqie.chapter.too-short"
+                                           && issue.Code != "fanqie.chapter.too-long"),
+        "1,000 字章节应通过番茄字数边界校验");
+
+    chapter.Content = new string('字', 50_001);
+    var tooLong = provider.ValidateChapter(project, chapter);
+    Assert(!tooLong.CanContinue
+           && tooLong.Issues.Any(issue => issue.Code == "fanqie.chapter.too-long"
+                                           && issue.Severity == PublishingValidationSeverity.Error),
+        "50,001 字章节应被番茄规则拒绝为过长");
+});
+
+Run("番茄发布稿件规范化不修改源章节", () =>
+{
+    var provider = new FanqieAssistedPublishingProvider();
+    var project = ProjectDocument.CreateBlank("稿件规范化测试");
+    var chapter = project.ActiveChapter;
+    const string originalTitle = "  第一章  ";
+    const string originalContent = "  第一段  \r\n\r\n  第二段 \n\n\n 第三段  ";
+    chapter.Title = originalTitle;
+    chapter.Content = originalContent;
+
+    var prepared = provider.PrepareChapter(project, chapter, new PublishingTarget());
+    var expectedContent = string.Join(
+        Environment.NewLine + Environment.NewLine,
+        "第一段", "第二段", "第三段");
+
+    Assert(prepared.Title == "第一章" && prepared.Content == expectedContent,
+        "发布稿件没有统一段落空行或清理首尾空白");
+    Assert(chapter.Title == originalTitle && chapter.Content == originalContent,
+        "准备发布稿件不应直接修改源章节");
+});
+
+Run("番茄辅助发布要求用户完成外部操作", () =>
+{
+    var provider = new FanqieAssistedPublishingProvider();
+    var project = ProjectDocument.CreateBlank("辅助发布测试");
+    project.ActiveChapter.Content = new string('字', 1_000);
+
+    var result = provider.PublishChapterAsync(
+        project,
+        project.ActiveChapter,
+        new PublishingTarget()).GetAwaiter().GetResult();
+
+    Assert(result.Disposition == PublishingOperationDisposition.ExternalActionRequired,
+        "番茄辅助发布不应伪装成已完成的直连发布");
+    Assert(result.ActionUrl == FanqieAssistedPublishingProvider.AuthorPortalUrl,
+        "辅助发布结果应指向番茄官方作者后台");
+});
+
+Run("发布平台目录覆盖国内外常用平台", () =>
+{
+    var registry = PublishingProviderRegistry.CreateDefault();
+    var ids = registry.Providers
+        .Select(provider => provider.Descriptor.Id)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    Assert(ids.IsSupersetOf([
+            PublishingPlatformIds.Fanqie,
+            PublishingPlatformIds.Qidian,
+            PublishingPlatformIds.Jinjiang,
+            PublishingPlatformIds.Zongheng,
+            PublishingPlatformIds.SeventeenK,
+            PublishingPlatformIds.RoyalRoad,
+            PublishingPlatformIds.Wattpad,
+            PublishingPlatformIds.ScribbleHub,
+            PublishingPlatformIds.Tapas,
+            PublishingPlatformIds.Webnovel,
+        ]),
+        "发布平台目录缺少要求的国内或国际平台");
+    Assert(registry.Providers.All(provider =>
+               provider.Descriptor.ConnectionMode == PublishingConnectionMode.Assisted
+               && provider.Descriptor.Capabilities.HasFlag(PublishingProviderCapabilities.AssistedPreparation)
+               && Uri.TryCreate(provider.Descriptor.AuthorPortalUrl, UriKind.Absolute, out var uri)
+               && uri.Scheme == Uri.UriSchemeHttps),
+        "没有公开发布 API 的内置平台必须保持为 HTTPS 辅助发布");
+    Assert(registry.GetRequired(PublishingPlatformIds.RoyalRoad).Descriptor.CountUnit == PublishingCountUnit.Words,
+        "国际平台应按词显示稿件长度");
+});
+
+Run("自定义辅助发布平台执行配置规则", () =>
+{
+    var definition = new PublishingPlatformDefinition
+    {
+        Id = "custom-test-platform",
+        DisplayName = "测试平台",
+        Region = "国际",
+        AuthorPortalUrl = "https://publisher.example.test/dashboard",
+        HelpUrl = "https://publisher.example.test/help",
+        CountUnit = PublishingCountUnit.Words,
+        MaximumTitleUnits = 2,
+        MinimumContentUnits = 3,
+        MaximumContentUnits = 5,
+        RemindAboutSynopsis = false,
+        RemindAboutCover = false,
+    };
+    var provider = new ConfigurableAssistedPublishingProvider(definition);
+    var project = ProjectDocument.CreateBlank("自定义平台测试");
+    project.ActiveChapter.Title = "One two three";
+    project.ActiveChapter.Content = "one two";
+
+    var invalid = provider.ValidateChapter(project, project.ActiveChapter);
+    Assert(!invalid.CanContinue
+           && invalid.Issues.Any(issue => issue.Code.EndsWith("title-too-long", StringComparison.Ordinal))
+           && invalid.Issues.Any(issue => issue.Code.EndsWith("too-short", StringComparison.Ordinal)),
+        "自定义标题上限或正文下限没有生效");
+
+    project.ActiveChapter.Title = "One two";
+    project.ActiveChapter.Content = "one two three";
+    var prepared = provider.PrepareChapter(project, project.ActiveChapter, new PublishingTarget());
+    var operation = provider.PublishChapterAsync(
+        project, project.ActiveChapter, new PublishingTarget()).GetAwaiter().GetResult();
+    Assert(prepared.Validation.CanContinue && prepared.CharacterCount == 3,
+        "按词平台没有正确计算规范稿长度");
+    Assert(operation.Disposition == PublishingOperationDisposition.ExternalActionRequired
+           && operation.ActionUrl == definition.AuthorPortalUrl,
+        "自定义平台不应伪装成直连发布");
+});
+
+Run("自定义发布平台配置安全往返", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-publishing-platforms", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var definition = new PublishingPlatformDefinition
+        {
+            Id = "custom-author-site",
+            DisplayName = "作者站",
+            Region = "自定义",
+            AuthorPortalUrl = "https://author.example.test/works/",
+            HelpUrl = "https://author.example.test/help/",
+            CountUnit = PublishingCountUnit.Words,
+            MinimumContentUnits = 600,
+            MaximumContentUnits = 4_000,
+            MaximumTitleUnits = 80,
+        };
+        var store = new PublishingPlatformSettingsStore(directory);
+        store.SaveAsync([definition]).GetAwaiter().GetResult();
+        var loaded = store.LoadAsync().GetAwaiter().GetResult().Single();
+        var registry = PublishingProviderRegistry.CreateDefault([loaded]);
+        var customProvider = registry.GetRequired(definition.Id);
+        var json = File.ReadAllText(store.FilePath);
+
+        Assert(loaded.Id == definition.Id
+               && loaded.DisplayName == definition.DisplayName
+               && loaded.MinimumContentUnits == 600
+               && loaded.MaximumContentUnits == 4_000,
+            "自定义平台字段没有完整往返");
+        Assert(customProvider.Descriptor.IsCustom
+               && customProvider.Descriptor.CountUnit == PublishingCountUnit.Words,
+            "自定义平台没有注册为按词辅助发布适配器");
+        Assert(!json.Contains("password", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("cookie", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("token", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("secret", StringComparison.OrdinalIgnoreCase),
+            "自定义发布平台配置不应包含登录凭据字段");
+        Assert(!PublishingPlatformSettingsStore.TryNormalizeWebUrl(
+                   "https://author:password@author.example.test/", out _),
+            "作者后台地址不应接受内嵌用户名或密码");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("发布状态可往返并识别发布后修改", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-publishing-state", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var project = ProjectDocument.CreateBlank("发布状态测试");
+        project.ActiveChapter.Content = new string('字', 1_000);
+        var provider = new FanqieAssistedPublishingProvider();
+        var projectState = new PublishingProjectState { ProjectId = project.Id };
+        var target = PublishingService.EnsureTarget(projectState, provider);
+        PublishingService.UpdateTargetMapping(projectState, target, "作者账号", "book-42", "发布状态测试");
+        PublishingService.MarkPublished(
+            projectState,
+            target,
+            project.ActiveChapter,
+            remoteChapterId: "chapter-7",
+            publishedAt: new DateTimeOffset(2026, 8, 9, 12, 0, 0, TimeSpan.FromHours(8)));
+
+        var store = new PublishingStateStore(directory);
+        store.SaveProjectAsync(projectState).GetAwaiter().GetResult();
+        var loaded = store.LoadProjectAsync(project.Id).GetAwaiter().GetResult();
+        var loadedTarget = loaded.Targets.Single();
+        var loadedChapter = loadedTarget.Chapters.Single();
+
+        Assert(loadedTarget.ProviderId == PublishingPlatformIds.Fanqie
+               && loadedTarget.AccountLabel == "作者账号"
+               && loadedTarget.RemoteBookId == "book-42",
+            "发布平台映射没有完整往返");
+        Assert(loadedChapter.Status == PublishingChapterStatus.Published
+               && loadedChapter.RemoteChapterId == "chapter-7"
+               && loadedChapter.PublishedContentHash.Length == 64,
+            "章节发布状态或内容指纹没有完整往返");
+        Assert(PublishingService.GetDisplayStatus(loadedTarget, project.ActiveChapter)
+               == PublishingChapterDisplayStatus.Published,
+            "未修改的已发布章节没有恢复为已发布状态");
+
+        project.ActiveChapter.Content += "正文修改";
+        Assert(PublishingService.GetDisplayStatus(loadedTarget, project.ActiveChapter)
+               == PublishingChapterDisplayStatus.Changed,
+            "已发布章节修改正文后没有派生为待同步状态");
+
+        var json = File.ReadAllText(store.FilePath);
+        Assert(!json.Contains("password", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("token", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("secret", StringComparison.OrdinalIgnoreCase),
+            "发布状态文件不应包含密码、令牌或密钥字段");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("云备份设置往返且不写入敏感凭据", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-cloud-settings", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var store = new CloudBackupSettingsStore(directory);
+        var settings = new CloudBackupSettings
+        {
+            Enabled = true,
+            AutoUploadEnabled = true,
+            ProviderId = CloudBackupProviderIds.WebDav,
+            WebDavEndpoint = "https://dav.example.test/storage/",
+            RemoteFolder = "Inkstone Backups/Novel",
+            AccountLabel = "测试账号",
+        };
+        store.SaveAsync(settings).GetAwaiter().GetResult();
+        var loaded = store.LoadAsync().GetAwaiter().GetResult();
+        var json = File.ReadAllText(store.FilePath);
+
+        Assert(loaded.Enabled
+               && loaded.ProviderId == CloudBackupProviderIds.WebDav
+               && loaded.RemoteFolder == "Inkstone Backups/Novel",
+            "云备份设置没有完整往返");
+        Assert(!json.Contains("accessToken", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("refreshToken", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("password", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("userName", StringComparison.OrdinalIgnoreCase),
+            "云备份设置文件不应包含令牌、密码或用户名");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("OneDrive 设备码等待后连接并轮换刷新令牌", () =>
+{
+    var tokenCalls = 0;
+    var progressEvents = new List<CloudBackupProgress>();
+    using var httpClient = new HttpClient(new StubHttpMessageHandler(request =>
+    {
+        var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+        if (path.EndsWith("/devicecode", StringComparison.Ordinal))
+            return JsonResponse(HttpStatusCode.OK,
+                """{"device_code":"device-1","user_code":"ABCD-EFGH","verification_uri":"https://microsoft.com/devicelogin","expires_in":900,"interval":1,"message":"请登录"}""");
+        if (path.EndsWith("/token", StringComparison.Ordinal))
+        {
+            tokenCalls++;
+            return tokenCalls == 1
+                ? JsonResponse(HttpStatusCode.BadRequest, """{"error":"authorization_pending"}""")
+                : JsonResponse(HttpStatusCode.OK,
+                    """{"access_token":"access-2","refresh_token":"refresh-2","expires_in":3600}""");
+        }
+        if (path.EndsWith("/me", StringComparison.Ordinal))
+            return JsonResponse(HttpStatusCode.OK, """{"displayName":"测试作者"}""");
+        if (path.EndsWith("/me/drive/special/approot", StringComparison.Ordinal))
+            return JsonResponse(HttpStatusCode.OK, """{"name":"Apps/Inkstone"}""");
+        return JsonResponse(HttpStatusCode.NotFound, "{}");
+    }));
+    // Avoid a real delay while preserving cancellation behavior.
+    using var fastProvider = new OneDriveCloudBackupProvider(
+        httpClient,
+        (_, cancellationToken) =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        },
+        () => new DateTimeOffset(2026, 8, 9, 12, 0, 0, TimeSpan.Zero));
+    var result = fastProvider.ConnectAsync(
+        new CloudBackupConnectionOptions
+        {
+            ProviderId = CloudBackupProviderIds.OneDrive,
+            ClientId = "client-id",
+        },
+        progress: new ImmediateProgress<CloudBackupProgress>(progressEvents.Add)).GetAwaiter().GetResult();
+
+    Assert(result.IsSuccess && result.Value?.AccountDisplayName == "测试作者", "OneDrive 设备码登录没有完成");
+    Assert(tokenCalls == 2, "authorization_pending 后应继续轮询令牌");
+    Assert(progressEvents.Any(item => item.DeviceAuthorization?.UserCode == "ABCD-EFGH"),
+        "设备码没有通过进度事件返回给界面");
+    Assert(fastProvider.CurrentCredential?.RefreshToken == "refresh-2", "刷新令牌轮换没有保留");
+});
+
+Run("OneDrive 静默恢复失败时不请求设备码", () =>
+{
+    var requestedPaths = new List<string>();
+    using var httpClient = new HttpClient(new StubHttpMessageHandler(request =>
+    {
+        requestedPaths.Add(request.RequestUri?.AbsolutePath ?? string.Empty);
+        return JsonResponse(HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""");
+    }));
+    using var provider = new OneDriveCloudBackupProvider(httpClient);
+    var result = provider.ConnectAsync(
+        new CloudBackupConnectionOptions
+        {
+            ProviderId = CloudBackupProviderIds.OneDrive,
+            ClientId = "client-id",
+            AllowInteractiveAuthentication = false,
+        },
+        new CloudBackupCredential { RefreshToken = "expired-refresh-token" }).GetAwaiter().GetResult();
+
+    Assert(!result.IsSuccess && result.ErrorCode == CloudBackupErrorCode.AuthenticationRequired,
+        "静默恢复失败应明确要求用户重新登录");
+    Assert(requestedPaths.All(path => !path.EndsWith("/devicecode", StringComparison.Ordinal)),
+        "启动时静默恢复不应触发设备码登录");
+});
+
+Run("WebDAV 只接受配置根目录内的同源版本", () =>
+{
+    var propFindCalls = 0;
+    using var httpClient = new HttpClient(new StubHttpMessageHandler(request =>
+    {
+        if (request.Method.Method == "PROPFIND")
+        {
+            propFindCalls++;
+            if (propFindCalls == 1)
+                return XmlResponse(HttpStatusCode.MultiStatus, "<d:multistatus xmlns:d=\"DAV:\" />");
+            const string xml = """
+                <d:multistatus xmlns:d="DAV:">
+                  <d:response><d:href>https://dav.example.test/storage/Inkstone%20Backups/library-good.json</d:href><d:propstat><d:prop><d:displayname>library-good.json</d:displayname><d:getcontentlength>128</d:getcontentlength><d:getlastmodified>Sun, 09 Aug 2026 04:00:00 GMT</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                  <d:response><d:href>https://evil.example/storage/Inkstone%20Backups/library-evil.json</d:href><d:propstat><d:prop><d:displayname>library-evil.json</d:displayname></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                  <d:response><d:href>http://dav.example.test/storage/Inkstone%20Backups/library-downgrade.json</d:href><d:propstat><d:prop><d:displayname>library-downgrade.json</d:displayname></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                  <d:response><d:href>https://dav.example.test/storage-evil/Inkstone%20Backups/library-prefix.json</d:href><d:propstat><d:prop><d:displayname>library-prefix.json</d:displayname></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                </d:multistatus>
+                """;
+            return XmlResponse(HttpStatusCode.MultiStatus, xml);
+        }
+        if (request.Method.Method == "MKCOL") return new HttpResponseMessage(HttpStatusCode.Created);
+        return new HttpResponseMessage(HttpStatusCode.NotFound);
+    }));
+    using var provider = new WebDavCloudBackupProvider(httpClient);
+    var connected = provider.ConnectAsync(
+        new CloudBackupConnectionOptions
+        {
+            ProviderId = CloudBackupProviderIds.WebDav,
+            Endpoint = new Uri("https://dav.example.test/storage/"),
+            RemoteFolder = "Inkstone Backups",
+        },
+        new CloudBackupCredential { UserName = "author", Password = "app-password" })
+        .GetAwaiter().GetResult();
+    var listed = provider.ListAsync().GetAwaiter().GetResult();
+
+    Assert(connected.IsSuccess, "WebDAV 测试连接失败");
+    Assert(listed.IsSuccess && listed.Value is { Count: 1 }
+                            && listed.Value[0].Name == "library-good.json",
+        "WebDAV 列表没有过滤跨主机、协议降级或相似路径前缀");
+
+    using var insecureProvider = new WebDavCloudBackupProvider(httpClient);
+    var insecure = insecureProvider.ConnectAsync(
+        new CloudBackupConnectionOptions
+        {
+            ProviderId = CloudBackupProviderIds.WebDav,
+            Endpoint = new Uri("http://dav.example.test/storage/"),
+        },
+        new CloudBackupCredential { UserName = "author", Password = "app-password" })
+        .GetAwaiter().GetResult();
+    Assert(!insecure.IsSuccess && insecure.ErrorCode == CloudBackupErrorCode.InvalidConfiguration,
+        "WebDAV 不应默认允许明文 HTTP");
+});
+
+Run("云端下载失败后清理临时文件", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-cloud-download", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var provider = new FailingDownloadCloudProvider();
+        using var service = new CloudBackupService(
+            new MemoryCloudBackupCredentialStore(),
+            _ => provider);
+        var settings = new CloudBackupSettings
+        {
+            Enabled = true,
+            ProviderId = CloudBackupProviderIds.WebDav,
+            WebDavEndpoint = "https://dav.example.test/",
+        };
+        var item = new CloudBackupItem(
+            "library-20260809-test.json", "library-20260809-test.json", false, 16, DateTimeOffset.Now);
+        var result = service.DownloadToDirectoryAsync(settings, item, directory).GetAwaiter().GetResult();
+
+        Assert(!result.IsSuccess, "模拟失败的下载不应返回成功");
+        Assert(!Directory.EnumerateFiles(directory).Any(), "下载失败后不应留下目标文件或 .download 临时文件");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
 if (failures.Count > 0)
 {
     Console.Error.WriteLine($"{failures.Count} 项测试失败：");
@@ -2773,6 +4227,16 @@ static void Assert(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
 }
+
+static HttpResponseMessage JsonResponse(HttpStatusCode statusCode, string json) => new(statusCode)
+{
+    Content = new StringContent(json, Encoding.UTF8, "application/json"),
+};
+
+static HttpResponseMessage XmlResponse(HttpStatusCode statusCode, string xml) => new(statusCode)
+{
+    Content = new StringContent(xml, Encoding.UTF8, "application/xml"),
+};
 
 static void CopyDirectory(string source, string destination)
 {
@@ -2806,6 +4270,35 @@ sealed class MemoryAiSecretStore : IAiSecretStore
     }
 }
 
+sealed class StallingReadStream : Stream
+{
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override void Flush() { }
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override async ValueTask<int> ReadAsync(
+        Memory<byte> buffer,
+        CancellationToken cancellationToken = default)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        return 0;
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
 sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> responseFactory) : HttpMessageHandler
 {
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -2813,4 +4306,108 @@ sealed class StubHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult(responseFactory(request));
     }
+}
+
+sealed class ImmediateProgress<T>(Action<T> handler) : IProgress<T>
+{
+    public void Report(T value) => handler(value);
+}
+
+sealed class MemoryCloudBackupCredentialStore : ICloudBackupCredentialStore
+{
+    private CloudBackupCredential? _credential = new()
+    {
+        UserName = "test",
+        Password = "test",
+    };
+
+    public Task<CloudBackupCredential?> ReadAsync(
+        string providerId,
+        CancellationToken cancellationToken = default) => Task.FromResult(_credential);
+
+    public Task WriteAsync(
+        string providerId,
+        CloudBackupCredential credential,
+        CancellationToken cancellationToken = default)
+    {
+        _credential = credential;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAsync(string providerId, CancellationToken cancellationToken = default)
+    {
+        _credential = null;
+        return Task.CompletedTask;
+    }
+}
+
+sealed class FailingDownloadCloudProvider : ICloudBackupProvider
+{
+    public CloudBackupProviderDescriptor Descriptor { get; } = new(
+        CloudBackupProviderIds.WebDav,
+        "Test WebDAV",
+        CloudBackupProviderCapabilities.Download);
+
+    public CloudBackupConnectionInfo? CurrentConnection { get; private set; }
+    public CloudBackupCredential? CurrentCredential { get; private set; }
+    public bool IsConnected => CurrentConnection is not null;
+
+    public Task<CloudBackupOperationResult<CloudBackupConnectionInfo>> ConnectAsync(
+        CloudBackupConnectionOptions options,
+        CloudBackupCredential? credential = null,
+        IProgress<CloudBackupProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        CurrentCredential = credential;
+        CurrentConnection = new CloudBackupConnectionInfo(
+            Descriptor.Id, Descriptor.DisplayName, "test", "test", DateTimeOffset.Now);
+        return Task.FromResult(CloudBackupOperationResult<CloudBackupConnectionInfo>.Success(CurrentConnection));
+    }
+
+    public Task<CloudBackupOperationResult<CloudBackupConnectionInfo>> TestConnectionAsync(
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(CloudBackupOperationResult<CloudBackupConnectionInfo>.Success(CurrentConnection!));
+
+    public Task<CloudBackupOperationResult> EnsureDirectoryAsync(
+        string remotePath,
+        IProgress<CloudBackupProgress>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(CloudBackupOperationResult.Success());
+
+    public Task<CloudBackupOperationResult<IReadOnlyList<CloudBackupItem>>> ListAsync(
+        string remoteDirectory = "",
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(CloudBackupOperationResult<IReadOnlyList<CloudBackupItem>>.Success([]));
+
+    public Task<CloudBackupOperationResult<CloudBackupItem>> UploadAsync(
+        string remotePath,
+        Stream content,
+        string contentType = "application/json",
+        IProgress<CloudBackupProgress>? progress = null,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(CloudBackupOperationResult<CloudBackupItem>.Failure(
+            CloudBackupErrorCode.NotSupported, "not used"));
+
+    public async Task<CloudBackupOperationResult> DownloadAsync(
+        string remotePath,
+        Stream destination,
+        IProgress<CloudBackupProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        await destination.WriteAsync(Encoding.UTF8.GetBytes("partial"), cancellationToken);
+        return CloudBackupOperationResult.Failure(CloudBackupErrorCode.NetworkError, "模拟下载中断");
+    }
+
+    public Task<CloudBackupOperationResult> DeleteAsync(
+        string remotePath,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(CloudBackupOperationResult.Success());
+
+    public void Disconnect()
+    {
+        CurrentConnection = null;
+        CurrentCredential = null;
+    }
+
+    public void Dispose() => Disconnect();
 }

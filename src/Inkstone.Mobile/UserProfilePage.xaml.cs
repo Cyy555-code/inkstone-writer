@@ -16,6 +16,7 @@ public partial class UserProfilePage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!await UiAnimations.WaitForNavigationSettledAsync(this)) return;
         await _viewModel.LoadAsync();
     }
 
@@ -23,4 +24,7 @@ public partial class UserProfilePage : ContentPage
     {
         await UiAnimations.NavigateAsync(this, "//main/settings", sender as VisualElement, -1);
     }
+
+    protected override bool OnBackButtonPressed() =>
+        UiAnimations.HandleMainRootBack(this, "account") || base.OnBackButtonPressed();
 }

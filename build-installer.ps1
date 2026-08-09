@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')]
-    [string]$Version = '1.9.0',
+    [string]$Version = '1.10.0',
     [switch]$SkipTests,
     [switch]$SkipPublish,
     [switch]$FrameworkDependent,
@@ -15,7 +15,7 @@ param(
     [string]$InstallerDownloadUrl = '',
     [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')]
     [string]$MinimumSupportedVersion = '1.4.0',
-    [string]$ReleaseNotes = 'Outline center, chapter outlines, and foreshadowing design.',
+    [string]$ReleaseNotes = 'Novel platform publishing, manuscript import, and cloud backup.',
     [string]$ReleaseNotesFile = '',
     [switch]$RequireSigned
 )

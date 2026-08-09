@@ -18,7 +18,7 @@
                     <TextBlock Margin="0,5,0,0" Text="通过同步包在桌面端与 Android 端之间传递完整书库" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
                 </StackPanel>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,6" Background="{StaticResource TealSoftBrush}" CornerRadius="6">
-                    <TextBlock Text="本地文件不会被替换" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBlock Text="设备设置保持本机" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
                 </Border>
             </Grid>
         </Border>

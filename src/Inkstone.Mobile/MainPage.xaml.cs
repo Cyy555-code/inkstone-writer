@@ -4,7 +4,7 @@ using Inkstone.Mobile.ViewModels;
 
 namespace Inkstone.Mobile;
 
-public partial class MainPage : ContentPage
+public partial class MainPage : ContentView, IPrimarySectionView
 {
     private readonly WorkspaceViewModel _viewModel;
     private readonly ReviewViewModel _reviewViewModel;
@@ -12,6 +12,9 @@ public partial class MainPage : ContentPage
     private bool _isApplyingReviewHighlights;
     private bool _isApplyingAutoIndent;
     private bool _isTypewriterScrollQueued;
+    private object? _highlightedEditor;
+    private string _highlightedContent = string.Empty;
+    private int _highlightedVersion = -1;
 
     public MainPage(WorkspaceViewModel viewModel, ReviewViewModel reviewViewModel)
     {
@@ -26,11 +29,15 @@ public partial class MainPage : ContentPage
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
         ChapterEditor.HandlerChanged += (_, _) =>
         {
+            _highlightedEditor = null;
             ApplyReviewHighlights();
             ApplyEditorPreferences();
         };
         ChapterEditor.PropertyChanged += ChapterEditor_PropertyChanged;
     }
+
+    public string Route => "write";
+    public View SwipeSurface => PrimarySwipeSurface;
 
     protected override void OnSizeAllocated(double width, double height)
     {
@@ -40,9 +47,8 @@ public partial class MainPage : ContentPage
         NavigatorSheet.HeightRequest = Math.Clamp(height * 0.72, 380, 640);
     }
 
-    protected override async void OnAppearing()
+    public async Task ActivateAsync()
     {
-        base.OnAppearing();
         await _viewModel.InitializeAsync();
         ApplyReviewHighlights();
         ApplyEditorPreferences();
@@ -166,7 +172,8 @@ public partial class MainPage : ContentPage
             if (_reviewViewModel.HasError)
             {
                 _viewModel.SaveStatus = "AI 审校未完成";
-                await DisplayAlertAsync("AI 审校", _reviewViewModel.StatusMessage, "确定");
+                if (Shell.Current?.CurrentPage is Page page)
+                    await page.DisplayAlertAsync("AI 审校", _reviewViewModel.StatusMessage, "确定");
                 return;
             }
 
@@ -243,6 +250,11 @@ public partial class MainPage : ContentPage
         if (ChapterEditor.Handler?.PlatformView is not Android.Widget.EditText nativeEditor) return;
 
         var content = _viewModel.ChapterContent ?? string.Empty;
+        if (ReferenceEquals(_highlightedEditor, nativeEditor)
+            && _highlightedVersion == _viewModel.ReviewHighlightVersion
+            && string.Equals(_highlightedContent, content, StringComparison.Ordinal))
+            return;
+
         var selectionStart = nativeEditor.SelectionStart >= 0
             ? nativeEditor.SelectionStart
             : _viewModel.EditorCursorPosition;
@@ -280,6 +292,9 @@ public partial class MainPage : ContentPage
             selectionStart = Math.Clamp(selectionStart, 0, content.Length);
             selectionEnd = Math.Clamp(selectionEnd, selectionStart, content.Length);
             nativeEditor.SetSelection(selectionStart, selectionEnd);
+            _highlightedEditor = nativeEditor;
+            _highlightedContent = content;
+            _highlightedVersion = _viewModel.ReviewHighlightVersion;
         }
         finally
         {
@@ -327,7 +342,7 @@ public partial class MainPage : ContentPage
 #endif
     }
 
-    protected override bool OnBackButtonPressed()
+    public bool HandleBack()
     {
         if (_isNavigatorOpen)
         {
@@ -339,17 +354,29 @@ public partial class MainPage : ContentPage
             _viewModel.CloseFindCommand.Execute(null);
             return true;
         }
-        return base.OnBackButtonPressed();
+        return false;
     }
 
-    protected override void OnDisappearing()
+    public void Deactivate()
     {
         if (_isNavigatorOpen)
         {
             _isNavigatorOpen = false;
             NavigatorOverlay.IsVisible = false;
         }
-        _ = _viewModel.SaveNowAsync();
-        base.OnDisappearing();
+        _ = SaveAfterTransitionAsync();
+    }
+
+    private async Task SaveAfterTransitionAsync()
+    {
+        try
+        {
+            await Task.Delay(260);
+            await _viewModel.SaveNowAsync();
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Debug.WriteLine($"Deferred workspace save failed: {error.Message}");
+        }
     }
 }
