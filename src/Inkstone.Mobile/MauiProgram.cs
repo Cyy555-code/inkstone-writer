@@ -39,6 +39,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IMobilePackageInstaller, AndroidPackageInstaller>();
 		builder.Services.AddSingleton<AiService>();
 		builder.Services.AddSingleton<ProofreadingService>();
+		builder.Services.AddSingleton<WorkspaceOperationGate>();
 		builder.Services.AddSingleton<IMobileDialogService, MobileDialogService>();
 		builder.Services.AddSingleton<IAiSecretStore, MauiAiSecretStore>();
 		builder.Services.AddSingleton<IAiConfigStore, SeparatedAiConfigStore>();
@@ -67,6 +68,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<DeviceSyncPage>();
 		builder.Services.AddSingleton<AppUpdatePage>();
 		builder.Services.AddSingleton<AiSettingsPage>();
+		builder.Services.AddSingleton<PrimaryWorkspacePage>();
 		builder.Services.AddSingleton<AppShell>();
 
 		return builder.Build();

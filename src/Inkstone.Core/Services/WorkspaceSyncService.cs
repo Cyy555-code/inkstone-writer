@@ -84,6 +84,10 @@ public sealed class WorkspaceSyncService
 {
     public const int CurrentSnapshotFormatVersion = 1;
 
+    private const string RecoveryBaseContentHashParameter = "__inkstone_sync_recovery_base_content_hash";
+    private const string RecoveryBaseLibraryHashParameter = "__inkstone_sync_recovery_base_library_hash";
+    private const string RecoveryTaskStateHashParameter = "__inkstone_sync_recovery_task_state_hash";
+
     private readonly ProjectStorage _storage;
     private readonly WorkspaceStore _workspaceStore = new(ProjectStorage.JsonOptions);
 
@@ -207,7 +211,7 @@ public sealed class WorkspaceSyncService
                 var accepted = Clone(candidate.Library);
                 // Commit the remote content hash first so it remains a common ancestor.
                 await _storage.SaveLibraryAsync(accepted, cancellationToken).ConfigureAwait(false);
-                var interruptedTasks = AiTaskCenterService.RecoverInterruptedTasks(accepted.AiTasks);
+                var interruptedTasks = RecoverImportedTasks(accepted, candidate);
                 if (interruptedTasks > 0)
                     await _storage.SaveLibraryAsync(accepted, cancellationToken).ConfigureAwait(false);
                 return new WorkspaceSyncResult(WorkspaceSyncOutcome.FastForward, 0, 0, accepted)
@@ -244,7 +248,7 @@ public sealed class WorkspaceSyncService
         WorkspaceSyncSnapshot snapshot,
         CancellationToken cancellationToken)
     {
-        _ = await _storage.LoadLibraryAsync(cancellationToken).ConfigureAwait(false);
+        var local = await _storage.LoadLibraryAsync(cancellationToken).ConfigureAwait(false);
         var (workspaceId, localHead) = await _workspaceStore.ReadHeadAsync(
             _storage.WorkspaceDirectory, cancellationToken).ConfigureAwait(false);
 
@@ -277,11 +281,20 @@ public sealed class WorkspaceSyncService
 
         var localHistory = await _workspaceStore.ReadRevisionChainAsync(
             _storage.WorkspaceDirectory, localHead.RevisionId, cancellationToken).ConfigureAwait(false);
-        var prediction = localHistory.Any(revision => string.Equals(
+        if (localHistory.Any(revision => string.Equals(
                 revision.ContentHash,
                 snapshot.ContentHash,
-                StringComparison.OrdinalIgnoreCase))
-            ? WorkspaceSyncPrediction.LocalAhead
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            return new WorkspaceSyncInspection(
+                snapshot,
+                WorkspaceSyncPrediction.LocalAhead,
+                workspaceId,
+                localHead.ContentHash);
+        }
+
+        var prediction = IsRuntimeRecoveryOnlyFork(local, snapshot)
+            ? WorkspaceSyncPrediction.FastForward
             : WorkspaceSyncPrediction.Diverged;
         return new WorkspaceSyncInspection(snapshot, prediction, workspaceId, localHead.ContentHash);
     }
@@ -306,7 +319,7 @@ public sealed class WorkspaceSyncService
             },
             cancellationToken).ConfigureAwait(false);
 
-        var interruptedTasks = AiTaskCenterService.RecoverInterruptedTasks(accepted.AiTasks);
+        var interruptedTasks = RecoverImportedTasks(accepted, incoming);
         if (interruptedTasks > 0)
             await _storage.SaveLibraryAsync(accepted, cancellationToken).ConfigureAwait(false);
 
@@ -416,13 +429,31 @@ public sealed class WorkspaceSyncService
                 .ToList();
         }
 
-        var localTaskIds = local.AiTasks
-            .Select(task => task.Id)
-            .ToHashSet(StringComparer.Ordinal);
-        var importedTasks = incoming.Library.AiTasks
-            .Where(task => !localTaskIds.Contains(task.Id))
-            .Select(Clone)
-            .ToList();
+        var importedTasks = new List<AiTaskRecord>();
+        foreach (var incomingTask in incoming.Library.AiTasks)
+        {
+            var existingIndex = local.AiTasks.FindIndex(task => string.Equals(
+                task.Id,
+                incomingTask.Id,
+                StringComparison.Ordinal));
+            if (existingIndex >= 0)
+            {
+                var existing = local.AiTasks[existingIndex];
+                if (IsRecoveredImportedTask(existing)
+                    && incomingTask.Status is not (AiTaskStatus.Running or AiTaskStatus.Queued)
+                    && !string.Equals(ComputeHash(existing), ComputeHash(incomingTask), StringComparison.OrdinalIgnoreCase))
+                {
+                    var replacement = Clone(incomingTask);
+                    RemapTaskLocation(replacement, projectIdMap, local);
+                    local.AiTasks[existingIndex] = replacement;
+                }
+                continue;
+            }
+
+            var imported = Clone(incomingTask);
+            RemapTaskLocation(imported, projectIdMap, local);
+            importedTasks.Add(imported);
+        }
         var interruptedTasks = AiTaskCenterService.RecoverInterruptedTasks(importedTasks);
         local.AiTasks.AddRange(importedTasks);
         AiTaskCenterService.Normalize(local.AiTasks);
@@ -433,6 +464,114 @@ public sealed class WorkspaceSyncService
             importedSeries,
             seriesConflictCopies,
             interruptedTasks);
+    }
+
+    private int RecoverImportedTasks(
+        LibraryDocument library,
+        WorkspaceSyncSnapshot source)
+    {
+        var activeTasks = library.AiTasks
+            .Where(task => task.Status is AiTaskStatus.Running or AiTaskStatus.Queued)
+            .ToList();
+        if (activeTasks.Count == 0) return 0;
+
+        var baseLibraryHash = ComputeLibraryWithoutTasksHash(library);
+        foreach (var task in activeTasks)
+        {
+            task.Parameters ??= [];
+            task.Parameters[RecoveryBaseContentHashParameter] = source.ContentHash;
+            task.Parameters[RecoveryBaseLibraryHashParameter] = baseLibraryHash;
+            task.Parameters.Remove(RecoveryTaskStateHashParameter);
+        }
+
+        var interruptedTasks = AiTaskCenterService.RecoverInterruptedTasks(library.AiTasks);
+        var taskStateHash = ComputeRecoveryTaskStateHash(library.AiTasks);
+        foreach (var task in activeTasks)
+            task.Parameters[RecoveryTaskStateHashParameter] = taskStateHash;
+        return interruptedTasks;
+    }
+
+    private bool IsRuntimeRecoveryOnlyFork(
+        LibraryDocument local,
+        WorkspaceSyncSnapshot incoming)
+    {
+        var localLibraryHash = ComputeLibraryWithoutTasksHash(local);
+        var localTaskStateHash = ComputeRecoveryTaskStateHash(local.AiTasks);
+        foreach (var task in local.AiTasks)
+        {
+            if (!TryGetRecoveryMarker(
+                    task,
+                    out var baseContentHash,
+                    out var baseLibraryHash,
+                    out var taskStateHash))
+                continue;
+            if (!incoming.RevisionContentHashes.Contains(baseContentHash, StringComparer.OrdinalIgnoreCase))
+                continue;
+            if (!string.Equals(localLibraryHash, baseLibraryHash, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (string.Equals(localTaskStateHash, taskStateHash, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    private string ComputeLibraryWithoutTasksHash(LibraryDocument library)
+    {
+        var clone = Clone(library);
+        clone.AiTasks = [];
+        return _workspaceStore.ComputeContentHash(clone);
+    }
+
+    private static string ComputeRecoveryTaskStateHash(IEnumerable<AiTaskRecord> tasks)
+    {
+        var clones = tasks.Select(Clone).ToList();
+        foreach (var task in clones)
+            task.Parameters.Remove(RecoveryTaskStateHashParameter);
+        return ComputeHash(clones);
+    }
+
+    private static bool TryGetRecoveryMarker(
+        AiTaskRecord task,
+        out string baseContentHash,
+        out string baseLibraryHash,
+        out string taskStateHash)
+    {
+        baseContentHash = string.Empty;
+        baseLibraryHash = string.Empty;
+        taskStateHash = string.Empty;
+        if (task.Status != AiTaskStatus.Interrupted
+            || !task.Parameters.TryGetValue(RecoveryBaseContentHashParameter, out var contentHash)
+            || !task.Parameters.TryGetValue(RecoveryBaseLibraryHashParameter, out var libraryHash)
+            || !task.Parameters.TryGetValue(RecoveryTaskStateHashParameter, out var stateHash))
+            return false;
+
+        baseContentHash = contentHash ?? string.Empty;
+        baseLibraryHash = libraryHash ?? string.Empty;
+        taskStateHash = stateHash ?? string.Empty;
+        return !string.IsNullOrWhiteSpace(baseContentHash)
+            && !string.IsNullOrWhiteSpace(baseLibraryHash)
+            && !string.IsNullOrWhiteSpace(taskStateHash);
+    }
+
+    private static bool IsRecoveredImportedTask(AiTaskRecord task) =>
+        task.Status == AiTaskStatus.Interrupted
+        && task.Parameters.ContainsKey(RecoveryBaseContentHashParameter);
+
+    private static void RemapTaskLocation(
+        AiTaskRecord task,
+        IReadOnlyDictionary<string, string> projectIdMap,
+        LibraryDocument targetLibrary)
+    {
+        if (!projectIdMap.TryGetValue(task.ProjectId, out var targetProjectId)) return;
+
+        task.ProjectId = targetProjectId;
+        if (string.IsNullOrWhiteSpace(task.ChapterId)) return;
+
+        // Conflict projects are whole-document copies, so chapter ids normally remain stable.
+        var targetProject = targetLibrary.Projects.FirstOrDefault(project => project.Id == targetProjectId);
+        if (targetProject is not null
+            && targetProject.Chapters.All(chapter => chapter.Id != task.ChapterId))
+            task.ChapterId = string.Empty;
     }
 
     private void ValidateSnapshot(WorkspaceSyncSnapshot snapshot)

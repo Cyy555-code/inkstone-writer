@@ -25,8 +25,12 @@
 		<ApplicationId>com.inkstone.writer</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.8.0</ApplicationDisplayVersion>
-		<ApplicationVersion>13</ApplicationVersion>
+		<ApplicationDisplayVersion>1.9.1</ApplicationDisplayVersion>
+		<ApplicationVersion>15</ApplicationVersion>
+
+		<!-- .NET 10 loads the bundled assembly store from native-library entries.
+		     Those entries must remain uncompressed or the app aborts before MAUI starts. -->
+		<AndroidStoreUncompressedFileExtensions>.so</AndroidStoreUncompressedFileExtensions>
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>

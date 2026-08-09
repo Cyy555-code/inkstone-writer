@@ -2,7 +2,9 @@ namespace Inkstone.Mobile.Controls;
 
 public static class UiAnimations
 {
+    private const int PageTransitionMilliseconds = 220;
     private static readonly SemaphoreSlim NavigationGate = new(1, 1);
+    private static readonly string[] PrimaryRoutes = ["write", "review", "settings"];
 
     public static void Tap(VisualElement element)
     {
@@ -60,12 +62,16 @@ public static class UiAnimations
     }
 
     public static async Task NavigateAsync(
-        ContentPage page,
+        Element context,
         string route,
         VisualElement? source = null,
-        int direction = 1)
+        int direction = 0)
     {
-        if (Shell.Current is not Shell shell
+        if (Shell.Current is not Shell shell)
+            return;
+
+        var page = FindContentPage(context) ?? shell.CurrentPage as ContentPage;
+        if (page is null
             || page.Window is null
             || page.Handler is null)
             return;
@@ -76,8 +82,27 @@ public static class UiAnimations
         try
         {
             if (source is not null) Tap(source);
-            _ = direction; // Shell owns the platform-specific transition direction.
+
+            var destinationSegment = LastRouteSegment(route);
+            if (Array.IndexOf(PrimaryRoutes, destinationSegment) >= 0)
+            {
+                var wasPrimaryPage = shell.CurrentPage is PrimaryWorkspacePage;
+                if (!wasPrimaryPage)
+                    await shell.GoToAsync("//main/write", false);
+
+                if (shell.CurrentPage is PrimaryWorkspacePage primaryPage)
+                    await primaryPage.SelectSectionAsync(
+                        destinationSegment,
+                        animate: wasPrimaryPage);
+                return;
+            }
+
+            if (IsCurrentAbsoluteRoute(shell, route)) return;
+
+            _ = direction;
             await shell.GoToAsync(route, true);
+            if (IsShellSectionRoute(route))
+                await Task.Delay(PageTransitionMilliseconds);
         }
         catch (ObjectDisposedException)
         {
@@ -87,22 +112,9 @@ public static class UiAnimations
         {
             // Navigation can be cancelled while the app moves to the background.
         }
-        catch (InvalidOperationException error)
+        catch (Exception error)
         {
-            if (page.Window is not null
-                && page.Handler is not null
-                && shell.Window is not null
-                && shell.Handler is not null)
-                throw;
-            System.Diagnostics.Debug.WriteLine($"Navigation to '{route}' was detached: {error.Message}");
-        }
-        catch (Exception error) when (
-            page.Window is null
-            || page.Handler is null
-            || shell.Window is null
-            || shell.Handler is null)
-        {
-            System.Diagnostics.Debug.WriteLine($"Navigation to '{route}' was detached: {error.Message}");
+            System.Diagnostics.Debug.WriteLine($"Navigation to '{route}' was interrupted: {error.Message}");
         }
         finally
         {
@@ -112,9 +124,65 @@ public static class UiAnimations
 
     public static Task NavigateAsync(string route)
     {
-        return Shell.Current?.CurrentPage is ContentPage page
+        return Shell.Current is Shell shell
+            && shell.CurrentPage is ContentPage page
             ? NavigateAsync(page, route)
             : Task.CompletedTask;
+    }
+
+    public static async Task<bool> WaitForNavigationSettledAsync(ContentPage page)
+    {
+        if (NavigationGate.CurrentCount == 0)
+            await Task.Delay(PageTransitionMilliseconds);
+        else
+            await Task.Yield();
+
+        return page.Window is not null
+            && page.Handler is not null
+            && ReferenceEquals(Shell.Current?.CurrentPage, page);
+    }
+
+    public static bool HandleMainRootBack(ContentPage page, string activeRoute)
+    {
+        var targetRoute = activeRoute == "account"
+            ? "settings"
+            : activeRoute == "write" || activeRoute == "profile"
+                ? string.Empty
+                : "write";
+        if (targetRoute.Length == 0) return false;
+
+        _ = NavigateAsync(page, $"//main/{targetRoute}", direction: -1);
+        return true;
+    }
+
+    private static bool IsShellSectionRoute(string route) =>
+        route.StartsWith("//main/", StringComparison.Ordinal);
+
+    private static string LastRouteSegment(string? route)
+    {
+        if (string.IsNullOrWhiteSpace(route)) return string.Empty;
+        var end = route.IndexOfAny(['?', '#']);
+        var path = (end >= 0 ? route[..end] : route).TrimEnd('/');
+        var separator = path.LastIndexOf('/');
+        return separator >= 0 ? path[(separator + 1)..] : path;
+    }
+
+    private static bool IsCurrentAbsoluteRoute(Shell shell, string route)
+    {
+        if (!route.StartsWith("//", StringComparison.Ordinal)) return false;
+        var current = shell.CurrentState?.Location.OriginalString;
+        return string.Equals(
+            current?.Trim('/'),
+            route.Trim('/'),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static ContentPage? FindContentPage(Element context)
+    {
+        Element? current = context;
+        while (current is not null && current is not ContentPage)
+            current = current.Parent;
+        return current as ContentPage;
     }
 
     public static void Rotate(VisualElement element, double target)

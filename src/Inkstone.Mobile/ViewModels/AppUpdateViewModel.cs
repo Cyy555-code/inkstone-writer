@@ -13,6 +13,7 @@ public partial class AppUpdateViewModel(
     AppUpdateService updateService,
     IMobilePackageInstaller packageInstaller) : ObservableObject
 {
+    private const string AndroidPackageName = "com.inkstone.writer";
     public const string DefaultAndroidFeedUrl =
         "https://github.com/Cyy555-code/Inkstone/releases/download/android-latest/update-manifest-android.json";
     private const string LegacyLatestReleaseFeedUrl =
@@ -189,16 +190,16 @@ public partial class AppUpdateViewModel(
             var result = await updateService.CheckAsync(
                 source,
                 AppInfo.Current.VersionString,
+                GetCurrentVersionCode(),
                 cancellation.Token);
             EnsureAndroidPackage(result.Manifest);
             _checkResult = result;
             _verifiedPackagePath = null;
             _isWaitingForInstallPermission = false;
-            IsVerified = false;
             HasRelease = true;
             HasUpdate = result.IsUpdateAvailable;
             IsMandatory = result.IsMandatory;
-            ReleaseVersionText = $"砚台 v{result.Manifest.Version}";
+            ReleaseVersionText = $"砚台 v{result.Manifest.Version} ({result.Manifest.VersionCode})";
             ReleaseStateText = result.IsMandatory
                 ? "必须更新"
                 : result.IsUpdateAvailable ? "发现新版本" : "当前最新";
@@ -212,12 +213,18 @@ public partial class AppUpdateViewModel(
                 ? "本次更新未提供更新日志。"
                 : result.Manifest.ReleaseNotes;
             Sha256Text = GroupSha256(result.Manifest.Sha256);
-            VerificationText = result.IsUpdateAvailable ? "等待下载并校验" : "无需下载";
+            IsVerified = result.IsUpdateAvailable
+                && await RestoreDownloadedPackageAsync(result.Manifest, cancellation.Token);
+            VerificationText = result.IsUpdateAvailable
+                ? IsVerified ? "已下载，SHA-256 复核通过" : "等待下载并校验"
+                : "无需下载";
             _settings.LastCheckedAtUtc = DateTimeOffset.UtcNow;
             await settingsStore.SaveAsync(_settings);
             LastCheckedText = $"刚刚检查 · {DateTime.Now:HH:mm}";
             SetStatus(result.IsUpdateAvailable
-                ? $"发现 Android 新版本 v{result.Manifest.Version}。"
+                ? IsVerified
+                    ? $"发现 Android 新版本 v{result.Manifest.Version}，已复用校验通过的 APK。"
+                    : $"发现 Android 新版本 v{result.Manifest.Version}。"
                 : "当前已是最新版本。", false);
         }
         catch (OperationCanceledException)
@@ -225,6 +232,13 @@ public partial class AppUpdateViewModel(
             SetStatus(_operationCancelledByUser
                 ? "检查已取消。"
                 : "连接更新服务器超时，请检查网络后重试。", true);
+        }
+        catch (HttpRequestException error)
+            when (error.StatusCode == System.Net.HttpStatusCode.NotFound && IsOfficialFeed(FeedUrl))
+        {
+            SetStatus(
+                "Android 更新通道尚未发布清单（HTTP 404）。这不是手机断网；发布 android-latest APK 和清单后即可正常检查。",
+                true);
         }
         catch (Exception error)
         {
@@ -254,10 +268,10 @@ public partial class AppUpdateViewModel(
             VerificationText = "等待下载完成";
             SetStatus("正在下载 APK，完成后自动校验 SHA-256…", false);
             var progress = new Progress<UpdateDownloadProgress>(UpdateDownloadProgress);
-            var fileName = $"Inkstone-Android-{SafeVersion(_checkResult.Manifest.Version)}.apk";
+            var fileName = GetPackageFileName(_checkResult.Manifest);
             _verifiedPackagePath = await updateService.DownloadPackageAsync(
                 _checkResult.Manifest,
-                Path.Combine(FileSystem.CacheDirectory, "Updates"),
+                GetUpdateDirectory(),
                 fileName,
                 progress,
                 cancellation.Token);
@@ -320,7 +334,11 @@ public partial class AppUpdateViewModel(
                     _verifiedPackagePath,
                     _checkResult.Manifest.Sha256))
                 throw new InvalidDataException("安装前 SHA-256 复核失败，已阻止安装。");
-            var result = await packageInstaller.LaunchAsync(_verifiedPackagePath);
+            var result = await packageInstaller.LaunchAsync(
+                _verifiedPackagePath,
+                AndroidPackageName,
+                _checkResult.Manifest.VersionCode
+                    ?? throw new InvalidDataException("Android 更新清单缺少 versionCode。"));
             _isWaitingForInstallPermission = result.PermissionRequired;
             SetStatus(result.Message, false);
         }
@@ -355,15 +373,71 @@ public partial class AppUpdateViewModel(
     {
         var source = FeedUrl.Trim();
         if (source.Length == 0) throw new InvalidDataException("请填写 Android 更新清单地址。");
-        _ = AppUpdateService.ValidateHttpsUri(source, "更新清单地址");
+        _ = AppUpdateService.ValidateUpdateUri(source, "更新清单地址");
         return source;
     }
 
     private static void EnsureAndroidPackage(AppUpdateManifest manifest)
     {
-        var packageUri = AppUpdateService.ValidateHttpsUri(manifest.InstallerUrl, "APK 地址");
+        var packageUri = AppUpdateService.ValidateUpdateUri(manifest.InstallerUrl, "APK 地址");
         if (!packageUri.AbsolutePath.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("手机端更新清单必须指向 .apk 安装包。");
+        if (manifest.VersionCode is not > 0)
+            throw new InvalidDataException("Android 更新清单必须包含正整数 versionCode。");
+        if (!manifest.IsInstallerSigned)
+            throw new InvalidDataException("Android 更新清单必须声明 APK 已签名。");
+    }
+
+    private static long GetCurrentVersionCode()
+    {
+        if (!long.TryParse(AppInfo.Current.BuildString, out var versionCode) || versionCode <= 0)
+            throw new InvalidDataException("无法读取当前 Android versionCode，已停止检查更新。");
+        return versionCode;
+    }
+
+    private async Task<bool> RestoreDownloadedPackageAsync(
+        AppUpdateManifest manifest,
+        CancellationToken cancellationToken)
+    {
+        var packagePath = Path.Combine(GetUpdateDirectory(), GetPackageFileName(manifest));
+        if (!File.Exists(packagePath)) return false;
+
+        SetStatus("发现已下载的 APK，正在复核文件大小和 SHA-256…", false);
+        if (!await AppUpdateService.VerifyDownloadedPackageAsync(manifest, packagePath, cancellationToken))
+        {
+            TryDeleteCachedPackage(packagePath);
+            return false;
+        }
+
+        _verifiedPackagePath = packagePath;
+        HasDownloadProgress = true;
+        IsProgressIndeterminate = false;
+        DownloadProgress = 1;
+        DownloadProgressText = $"已缓存 · {FormatBytes(new FileInfo(packagePath).Length)}";
+        return true;
+    }
+
+    private static string GetUpdateDirectory() =>
+        Path.Combine(FileSystem.CacheDirectory, "Updates");
+
+    private static string GetPackageFileName(AppUpdateManifest manifest) =>
+        $"Inkstone-Android-{SafeVersion(manifest.Version)}.apk";
+
+    private static bool IsOfficialFeed(string value) =>
+        string.Equals(value.Trim(), DefaultAndroidFeedUrl, StringComparison.OrdinalIgnoreCase);
+
+    private static void TryDeleteCachedPackage(string packagePath)
+    {
+        try
+        {
+            File.Delete(packagePath);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     private CancellationTokenSource BeginOperation(TimeSpan? timeout = null)
@@ -420,6 +494,9 @@ public partial class AppUpdateViewModel(
         IsMandatory = false;
         IsVerified = false;
         HasDownloadProgress = false;
+        IsProgressIndeterminate = false;
+        DownloadProgress = 0;
+        DownloadProgressText = string.Empty;
         VerificationText = "等待下载";
         RefreshActions();
     }

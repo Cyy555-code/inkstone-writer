@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Inkstone.Core.Models;
 using Inkstone.Core.Services;
 using Inkstone.Mobile.Services;
 
@@ -8,7 +9,8 @@ namespace Inkstone.Mobile.ViewModels;
 public partial class DeviceSyncViewModel(
     WorkspaceViewModel workspace,
     WorkspaceSyncService syncService,
-    IMobileDialogService dialogs) : ObservableObject
+    IMobileDialogService dialogs,
+    WorkspaceOperationGate operationGate) : ObservableObject
 {
     private WorkspaceSyncInspection? _inspection;
     private bool _isInitialized;
@@ -39,6 +41,9 @@ public partial class DeviceSyncViewModel(
             return;
         }
 
+        using var operation = TryBeginSynchronization();
+        if (operation is null) return;
+
         IsBusy = true;
         try
         {
@@ -60,6 +65,9 @@ public partial class DeviceSyncViewModel(
     private async Task ExportPackageAsync()
     {
         if (IsBusy) return;
+        using var operation = TryBeginSynchronization();
+        if (operation is null) return;
+
         IsBusy = true;
         try
         {
@@ -88,6 +96,9 @@ public partial class DeviceSyncViewModel(
     private async Task SelectPackageAsync()
     {
         if (IsBusy) return;
+        using var operation = TryBeginSynchronization();
+        if (operation is null) return;
+
         IsBusy = true;
         try
         {
@@ -137,6 +148,9 @@ public partial class DeviceSyncViewModel(
                 adopting ? "连接并同步" : "开始同步"))
             return;
 
+        using var operation = TryBeginSynchronization();
+        if (operation is null) return;
+
         IsBusy = true;
         try
         {
@@ -162,6 +176,9 @@ public partial class DeviceSyncViewModel(
     private async Task RefreshLocalSummaryAsync()
     {
         if (IsBusy) return;
+        using var operation = TryBeginSynchronization();
+        if (operation is null) return;
+
         IsBusy = true;
         try
         {
@@ -186,13 +203,39 @@ public partial class DeviceSyncViewModel(
         LocalWorkspaceSummary = $"工作区 {ShortId(snapshot.WorkspaceId)} · 本机 {ShortDeviceId(snapshot.SourceDeviceId)}";
     }
 
+    private IDisposable? TryBeginSynchronization()
+    {
+        var operation = operationGate.TryBeginSynchronization();
+        if (operation is null)
+        {
+            var activeCount = Math.Max(
+                operationGate.ActiveAiOperationCount,
+                workspace.Library.AiTasks.Count(task =>
+                    task.Status is AiTaskStatus.Running or AiTaskStatus.Queued));
+            SetStatus(activeCount > 0
+                ? $"当前有 {activeCount} 个 AI 任务正在运行或排队。请先等待任务完成，或在 AI 任务中心取消后再同步。"
+                : "另一项设备同步操作正在进行，请稍后重试。", true);
+            return null;
+        }
+
+        var recordedActiveCount = workspace.Library.AiTasks.Count(task =>
+            task.Status is AiTaskStatus.Running or AiTaskStatus.Queued);
+        if (recordedActiveCount == 0) return operation;
+
+        operation.Dispose();
+        SetStatus(
+            $"当前有 {recordedActiveCount} 个 AI 任务正在运行或排队。请先等待任务完成，或在 AI 任务中心取消后再同步。",
+            true);
+        return null;
+    }
+
     private void ShowInspection(WorkspaceSyncInspection inspection)
     {
         var snapshot = inspection.Snapshot;
         var chapterCount = snapshot.Library.Projects.Sum(project => project.Chapters.Count);
         PackageSource = $"来源设备 {ShortDeviceId(snapshot.SourceDeviceId)}";
         PackageCreatedAt = snapshot.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
-        PackageContentSummary = $"{snapshot.Library.Projects.Count} 部作品 · {chapterCount} 章";
+        PackageContentSummary = $"{snapshot.Library.Projects.Count} 部作品 · {chapterCount} 章 · {snapshot.Library.Series.Count} 个系列";
         PackagePrediction = PredictionSummary(inspection.Prediction);
         PackageActionText = inspection.Prediction switch
         {
@@ -218,16 +261,24 @@ public partial class DeviceSyncViewModel(
         _ => "同步状态待确认",
     };
 
-    private static string ResultSummary(WorkspaceSyncResult result) => result.Outcome switch
+    private static string ResultSummary(WorkspaceSyncResult result)
     {
-        WorkspaceSyncOutcome.WorkspaceAdopted => $"已连接新书库，共载入 {result.Library.Projects.Count} 部作品。",
-        WorkspaceSyncOutcome.NoChange => "两台设备的内容已经一致。",
-        WorkspaceSyncOutcome.FastForward => "本机已更新到同步包中的最新版本。",
-        WorkspaceSyncOutcome.LocalAhead => "本机版本较新，没有覆盖现有内容。请导出本机同步包到另一台设备。",
-        WorkspaceSyncOutcome.ConflictsPreserved =>
-            $"同步完成：新增 {result.ImportedProjects} 部作品，保留 {result.ConflictCopies} 个冲突副本。",
-        _ => "同步完成。",
-    };
+        var summary = result.Outcome switch
+        {
+            WorkspaceSyncOutcome.WorkspaceAdopted =>
+                $"已连接新书库，共载入 {result.Library.Projects.Count} 部作品和 {result.Library.Series.Count} 个系列。",
+            WorkspaceSyncOutcome.NoChange => "两台设备的内容已经一致。",
+            WorkspaceSyncOutcome.FastForward => "本机已更新到同步包中的最新版本。",
+            WorkspaceSyncOutcome.LocalAhead => "本机版本较新，没有覆盖现有内容。请导出本机同步包到另一台设备。",
+            WorkspaceSyncOutcome.ConflictsPreserved =>
+                $"同步完成：新增 {result.ImportedProjects} 部作品和 {result.ImportedSeries} 个系列；"
+                + $"保留 {result.ConflictCopies} 个作品冲突副本和 {result.SeriesConflictCopies} 个系列冲突副本。",
+            _ => "同步完成。",
+        };
+        return result.InterruptedTasks > 0
+            ? $"{summary} {result.InterruptedTasks} 个异机 AI 任务已标记为中断，可在任务中心重试。"
+            : summary;
+    }
 
     private void SetStatus(string message, bool isError)
     {

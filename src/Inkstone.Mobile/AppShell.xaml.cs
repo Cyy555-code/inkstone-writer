@@ -4,17 +4,13 @@ public partial class AppShell : Shell
 {
 	private readonly Services.MobileAutoReviewService _autoReviewService;
 	private readonly Inkstone.Core.Services.IAuthService _authService;
+	private readonly IServiceProvider _services;
 	private readonly Task<string> _initialRouteTask;
 	private bool _hasCompletedInitialNavigation;
 	private bool _isInitialRoutePending = true;
 
 	public AppShell(
-		LocalProfilePage profilePage,
-		MainPage mainPage,
-		WorkspaceToolsPage toolsPage,
-		ReviewPage reviewPage,
-		AiSettingsPage settingsPage,
-		UserProfilePage userProfilePage,
+		IServiceProvider services,
 		Inkstone.Core.Services.IAuthService authService,
 		Services.MobileAutoReviewService autoReviewService)
 	{
@@ -27,6 +23,7 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute("devicesync", typeof(DeviceSyncPage));
 		_autoReviewService = autoReviewService;
 		_authService = authService;
+		_services = services;
 		_initialRouteTask = ResolveInitialRouteAsync();
 		var tabs = new TabBar { Route = "main" };
 		var startupContent = new ShellContent
@@ -38,49 +35,26 @@ public partial class AppShell : Shell
 				BackgroundColor = Color.FromArgb("#F1F3F1"),
 			},
 		};
-		var profileContent = new ShellContent
-		{
-			Title = "本地身份",
-			Route = "profile",
-			Content = profilePage,
-		};
 		tabs.Items.Add(startupContent);
-		tabs.Items.Add(profileContent);
-		tabs.Items.Add(new ShellContent
-		{
-			Title = "写作",
-			Route = "write",
-			Content = mainPage,
-		});
-		tabs.Items.Add(new ShellContent
-		{
-			Title = "创作工具",
-			Route = "tools",
-			Content = toolsPage,
-		});
-		tabs.Items.Add(new ShellContent
-		{
-			Title = "AI 审校",
-			Route = "review",
-			Content = reviewPage,
-		});
-		tabs.Items.Add(new ShellContent
-		{
-			Title = "设置",
-			Route = "settings",
-			Content = settingsPage,
-		});
-		tabs.Items.Add(new ShellContent
-		{
-			Title = "用户主页",
-			Route = "account",
-			Content = userProfilePage,
-		});
+		tabs.Items.Add(CreateContent<LocalProfilePage>("本地身份", "profile"));
+		tabs.Items.Add(CreateContent<PrimaryWorkspacePage>("写作", "write"));
+		tabs.Items.Add(CreateContent<WorkspaceToolsPage>("创作工具", "tools"));
+		tabs.Items.Add(CreateContent<UserProfilePage>("用户主页", "account"));
 		tabs.CurrentItem = startupContent;
 		Items.Add(tabs);
 		Navigating += OnInitialNavigating;
 		Loaded += OnLoaded;
 	}
+
+	private ShellContent CreateContent<TPage>(string title, string route)
+		where TPage : Page => new()
+	{
+		Title = title,
+		Route = route,
+		ContentTemplate = new DataTemplate(() =>
+			Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+				.GetRequiredService<TPage>(_services)),
+	};
 
 	private async Task<string> ResolveInitialRouteAsync()
 	{
@@ -128,6 +102,13 @@ public partial class AppShell : Shell
 			}
 		}
 
-		await _autoReviewService.StartAsync();
+		try
+		{
+			await _autoReviewService.StartAsync();
+		}
+		catch (Exception error)
+		{
+			System.Diagnostics.Debug.WriteLine($"Automatic review could not start: {error.Message}");
+		}
 	}
 }

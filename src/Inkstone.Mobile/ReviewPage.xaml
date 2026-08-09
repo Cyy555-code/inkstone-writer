@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<ContentPage
+<ContentView
     x:Class="Inkstone.Mobile.ReviewPage"
     x:Name="RootPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:controls="clr-namespace:Inkstone.Mobile.Controls"
     xmlns:viewModels="clr-namespace:Inkstone.Mobile.ViewModels"
     x:DataType="viewModels:ReviewViewModel"
     BackgroundColor="{StaticResource CanvasColor}">
@@ -26,7 +25,7 @@
                 <Shadow Brush="#1E000000" Offset="0,3" Radius="12" Opacity="0.18" />
             </Border.Shadow>
             <Grid ColumnDefinitions="*,Auto,44" ColumnSpacing="8">
-                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                <VerticalStackLayout x:Name="PrimarySwipeSurface" Spacing="2" VerticalOptions="Center">
                     <Label
                         Text="章节审校"
                         FontSize="18"
@@ -310,9 +309,5 @@
             </CollectionView.ItemTemplate>
         </CollectionView>
     </Grid>
-    <controls:FloatingTabBar
-        x:Name="FloatingNavigation"
-        ActiveRoute="review"
-        VerticalOptions="End" />
     </Grid>
-</ContentPage>
+</ContentView>

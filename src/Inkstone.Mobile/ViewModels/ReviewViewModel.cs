@@ -11,7 +11,8 @@ public partial class ReviewViewModel(
     WorkspaceViewModel workspace,
     IAiConfigStore configStore,
     AiService aiService,
-    ProofreadingService proofreader) : ObservableObject
+    ProofreadingService proofreader,
+    WorkspaceOperationGate operationGate) : ObservableObject
 {
     private CancellationTokenSource? _reviewCancellation;
     private string? _reviewTaskId;
@@ -129,6 +130,14 @@ public partial class ReviewViewModel(
             if (context is null || string.IsNullOrWhiteSpace(context.Content)) return;
         }
         else if (!ValidateContent(context)) return;
+
+        using var operation = operationGate.TryBeginAiOperation();
+        if (operation is null)
+        {
+            if (!automatic)
+                SetStatus("设备同步正在进行，请等待同步完成后再运行 AI 审校。", true);
+            return;
+        }
 
         var chapter = new Chapter
         {

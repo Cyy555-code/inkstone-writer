@@ -1,9 +1,21 @@
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Inkstone.Core.Models;
 
 namespace Inkstone.Core.Services;
+
+internal sealed class WorkspaceLibraryBackupDocument
+{
+    public const int CurrentFormatVersion = 2;
+    public string Kind { get; set; } = "inkstone-workspace-backup";
+    public int BackupFormatVersion { get; set; } = CurrentFormatVersion;
+    public string WorkspaceId { get; set; } = string.Empty;
+    public WorkspaceChangeStamp Head { get; set; } = new();
+    public List<WorkspaceChangeStamp> Revisions { get; set; } = [];
+    public LibraryDocument Library { get; set; } = new();
+}
 
 public sealed class ProjectStorage : IProjectStorage
 {
@@ -16,8 +28,8 @@ public sealed class ProjectStorage : IProjectStorage
 
     public ProjectStorage(string? dataDirectory = null)
     {
-        DataDirectory = dataDirectory
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Inkstone");
+        DataDirectory = Path.GetFullPath(dataDirectory
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Inkstone"));
         ProjectFilePath = Path.Combine(DataDirectory, "project.json");
         LibraryFilePath = Path.Combine(DataDirectory, "library.json");
         ConfigFilePath = Path.Combine(DataDirectory, "ai-config.json");
@@ -25,10 +37,14 @@ public sealed class ProjectStorage : IProjectStorage
         WorkspaceDirectory = Path.Combine(DataDirectory, "Workspace");
         WorkspaceManifestPath = Path.Combine(WorkspaceDirectory, WorkspaceFormat.ManifestFileName);
         _workspaceStore = new WorkspaceStore(JsonOptions);
+        var gateKey = DataDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        _workspaceGate = WorkspaceGates.GetOrAdd(gateKey, _ => new SemaphoreSlim(1, 1));
     }
 
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> WorkspaceGates = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly WorkspaceStore _workspaceStore;
-    private readonly SemaphoreSlim _workspaceGate = new(1, 1);
+    private readonly SemaphoreSlim _workspaceGate;
 
     public string DataDirectory { get; }
     public string ProjectFilePath { get; }
@@ -41,12 +57,32 @@ public sealed class ProjectStorage : IProjectStorage
 
     public async Task<LibraryDocument> LoadLibraryAsync(CancellationToken cancellationToken = default)
     {
-        if (Directory.Exists(WorkspaceDirectory))
-            return await _workspaceStore.LoadAsync(WorkspaceDirectory, cancellationToken).ConfigureAwait(false);
+        await _workspaceGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _workspaceStore.RecoverInterruptedCommit(WorkspaceDirectory);
+            if (Directory.Exists(WorkspaceDirectory))
+                return await _workspaceStore.LoadAsync(
+                    WorkspaceDirectory,
+                    GetOrCreateDeviceId(),
+                    cancellationToken).ConfigureAwait(false);
 
-        var library = await LoadLegacyLibraryAsync(cancellationToken).ConfigureAwait(false);
-        await TryCreateWorkspaceAsync(library, cancellationToken).ConfigureAwait(false);
-        return library;
+            var library = await LoadLegacyLibraryAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (!Directory.Exists(WorkspaceDirectory))
+                    await CreateWorkspaceAsync(library, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            {
+                LastMigrationError = error;
+            }
+            return library;
+        }
+        finally
+        {
+            _workspaceGate.Release();
+        }
     }
 
     private async Task<LibraryDocument> LoadLegacyLibraryAsync(CancellationToken cancellationToken)
@@ -74,6 +110,7 @@ public sealed class ProjectStorage : IProjectStorage
         try
         {
             Directory.CreateDirectory(DataDirectory);
+            _workspaceStore.RecoverInterruptedCommit(WorkspaceDirectory);
             TouchLibrary(library);
             if (!Directory.Exists(WorkspaceDirectory))
             {
@@ -98,11 +135,38 @@ public sealed class ProjectStorage : IProjectStorage
         try
         {
             Directory.CreateDirectory(DataDirectory);
+            _workspaceStore.RecoverInterruptedCommit(WorkspaceDirectory);
             await _workspaceStore.AdoptAsync(
                 WorkspaceDirectory,
                 library,
                 workspaceId,
                 incomingHead,
+                cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _workspaceGate.Release();
+        }
+    }
+
+    private async Task RestoreWorkspaceAsync(
+        LibraryDocument library,
+        string workspaceId,
+        WorkspaceChangeStamp head,
+        IReadOnlyList<WorkspaceChangeStamp> revisions,
+        CancellationToken cancellationToken)
+    {
+        await _workspaceGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            Directory.CreateDirectory(DataDirectory);
+            _workspaceStore.RecoverInterruptedCommit(WorkspaceDirectory);
+            await _workspaceStore.AdoptAsync(
+                WorkspaceDirectory,
+                library,
+                workspaceId,
+                head,
+                revisions,
                 cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -117,6 +181,7 @@ public sealed class ProjectStorage : IProjectStorage
         try
         {
             Directory.CreateDirectory(DataDirectory);
+            _workspaceStore.RecoverInterruptedCommit(WorkspaceDirectory);
             TouchLibrary(library);
             if (!Directory.Exists(WorkspaceDirectory))
             {
@@ -217,6 +282,125 @@ public sealed class ProjectStorage : IProjectStorage
         return NormalizeLibrary(library);
     }
 
+    internal async Task ExportWorkspaceBackupAsync(
+        LibraryDocument library,
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        await _workspaceGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var backupLibrary = JsonSerializer.Deserialize<LibraryDocument>(
+                    JsonSerializer.Serialize(library, JsonOptions), JsonOptions)
+                ?? throw new InvalidDataException("无法创建书库安全版本。");
+            TouchLibrary(backupLibrary);
+
+            string workspaceId;
+            WorkspaceChangeStamp head;
+            List<WorkspaceChangeStamp> revisions;
+            if (Directory.Exists(WorkspaceDirectory))
+            {
+                _workspaceStore.RecoverInterruptedCommit(WorkspaceDirectory);
+                (workspaceId, head) = await _workspaceStore.ReadHeadAsync(
+                    WorkspaceDirectory, cancellationToken).ConfigureAwait(false);
+                revisions = (await _workspaceStore.ReadRevisionChainAsync(
+                        WorkspaceDirectory, head.RevisionId, cancellationToken).ConfigureAwait(false))
+                    .ToList();
+            }
+            else
+            {
+                workspaceId = Guid.NewGuid().ToString("N");
+                head = new WorkspaceChangeStamp();
+                revisions = [];
+            }
+
+            var contentHash = _workspaceStore.ComputeContentHash(backupLibrary);
+            if (!string.Equals(contentHash, head.ContentHash, StringComparison.OrdinalIgnoreCase))
+            {
+                head = new WorkspaceChangeStamp
+                {
+                    RevisionId = Guid.NewGuid().ToString("N"),
+                    ParentRevisionId = revisions.FirstOrDefault()?.RevisionId ?? string.Empty,
+                    DeviceId = GetOrCreateDeviceId(),
+                    ContentHash = contentHash,
+                    CreatedAt = DateTimeOffset.Now,
+                };
+                revisions.Insert(0, head);
+            }
+
+            var document = new WorkspaceLibraryBackupDocument
+            {
+                WorkspaceId = workspaceId,
+                Head = head,
+                Revisions = revisions,
+                Library = backupLibrary,
+            };
+            await WriteAtomicallyAsync(
+                path, JsonSerializer.Serialize(document, JsonOptions), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _workspaceGate.Release();
+        }
+    }
+
+    internal async Task<LibraryDocument> RestoreWorkspaceBackupAsync(
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        await using var stream = File.OpenRead(path);
+        using var json = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (!json.RootElement.TryGetProperty(nameof(WorkspaceLibraryBackupDocument.BackupFormatVersion), out _))
+        {
+            var legacy = await ImportLibraryBackupAsync(path, cancellationToken).ConfigureAwait(false);
+            await SaveLibraryAsync(legacy, cancellationToken).ConfigureAwait(false);
+            return legacy;
+        }
+
+        var document = json.RootElement.Deserialize<WorkspaceLibraryBackupDocument>(JsonOptions)
+            ?? throw new InvalidDataException("安全版本中没有书库数据。");
+        if (!string.Equals(document.Kind, "inkstone-workspace-backup", StringComparison.Ordinal)
+            || document.BackupFormatVersion <= 0)
+            throw new InvalidDataException("安全版本格式无效。");
+        if (document.BackupFormatVersion > WorkspaceLibraryBackupDocument.CurrentFormatVersion)
+            throw new NotSupportedException(
+                $"安全版本格式 {document.BackupFormatVersion} 高于当前支持的 {WorkspaceLibraryBackupDocument.CurrentFormatVersion}。");
+        if (string.IsNullOrWhiteSpace(document.WorkspaceId)
+            || document.Head is null
+            || string.IsNullOrWhiteSpace(document.Head.RevisionId)
+            || string.IsNullOrWhiteSpace(document.Head.ContentHash)
+            || document.Library is null
+            || (document.BackupFormatVersion >= 2
+                && document.Revisions is not { Count: > 0 }))
+            throw new InvalidDataException("安全版本缺少书库修订信息。");
+
+        var library = NormalizeLibrary(document.Library);
+        var contentHash = _workspaceStore.ComputeContentHash(library);
+        if (!string.Equals(contentHash, document.Head.ContentHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("安全版本内容与修订校验值不一致。");
+
+        if (document.BackupFormatVersion >= 2)
+        {
+            await RestoreWorkspaceAsync(
+                library,
+                document.WorkspaceId,
+                document.Head,
+                document.Revisions,
+                cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            // Version 1 stored only the head stamp. Restore it as a readable baseline instead of
+            // rejecting safety versions created by the previous release.
+            await AdoptWorkspaceAsync(
+                library,
+                document.WorkspaceId,
+                document.Head,
+                cancellationToken).ConfigureAwait(false);
+        }
+        return library;
+    }
+
     public static async Task ExportPlainTextAsync(ProjectDocument project, string path, CancellationToken cancellationToken = default)
     {
         var builder = new StringBuilder().AppendLine(project.Title).AppendLine();
@@ -245,16 +429,31 @@ public sealed class ProjectStorage : IProjectStorage
 
     private static async Task WriteAtomicallyAsync(string path, string content, CancellationToken cancellationToken)
     {
-        var temporaryPath = path + ".tmp";
-        await File.WriteAllTextAsync(temporaryPath, content, new UTF8Encoding(false), cancellationToken);
-        File.Move(temporaryPath, path, true);
+        var temporaryPath = path + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllTextAsync(
+                temporaryPath, content, new UTF8Encoding(false), cancellationToken).ConfigureAwait(false);
+            File.Move(temporaryPath, path, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
     }
 
     private static void WriteAtomically(string path, string content)
     {
-        var temporaryPath = path + ".tmp";
-        File.WriteAllText(temporaryPath, content, new UTF8Encoding(false));
-        File.Move(temporaryPath, path, true);
+        var temporaryPath = path + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, content, new UTF8Encoding(false));
+            File.Move(temporaryPath, path, true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath)) File.Delete(temporaryPath);
+        }
     }
 
     internal static LibraryDocument NormalizeLibrary(LibraryDocument library)
@@ -724,27 +923,6 @@ public sealed class ProjectStorage : IProjectStorage
     {
         if (version > DocumentSchema.CurrentVersion)
             throw new InvalidDataException($"{documentName}数据版本 {version} 高于当前支持的 {DocumentSchema.CurrentVersion}。请升级砚台后再试。");
-    }
-
-    private async Task TryCreateWorkspaceAsync(LibraryDocument library, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await _workspaceGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                if (!Directory.Exists(WorkspaceDirectory))
-                    await CreateWorkspaceAsync(library, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                _workspaceGate.Release();
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
-        {
-            LastMigrationError = error;
-        }
     }
 
     private async Task CreateWorkspaceAsync(LibraryDocument library, CancellationToken cancellationToken)

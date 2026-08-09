@@ -16,6 +16,7 @@ public partial class PlanningPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!await UiAnimations.WaitForNavigationSettledAsync(this)) return;
         await _viewModel.InitializeAsync();
     }
 

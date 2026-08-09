@@ -16,6 +16,7 @@ public partial class WorkspaceToolsPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        if (!await UiAnimations.WaitForNavigationSettledAsync(this)) return;
         await _viewModel.InitializeAsync();
     }
 
@@ -23,4 +24,7 @@ public partial class WorkspaceToolsPage : ContentPage
     {
         await UiAnimations.NavigateAsync(this, "//main/write", sender as VisualElement, -1);
     }
+
+    protected override bool OnBackButtonPressed() =>
+        UiAnimations.HandleMainRootBack(this, "tools") || base.OnBackButtonPressed();
 }

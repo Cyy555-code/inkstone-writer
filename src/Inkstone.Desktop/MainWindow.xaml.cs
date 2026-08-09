@@ -36,6 +36,8 @@ public partial class MainWindow : Window
     private readonly AppUpdateSettingsStore _updateSettingsStore;
     private readonly AppUpdateService _appUpdateService = new();
     private readonly WorkspaceSyncService _workspaceSyncService;
+    private readonly PublishingStateStore _publishingStateStore;
+    private readonly CloudBackupCoordinator _cloudBackupCoordinator;
     private readonly DispatcherTimer _saveTimer;
     private readonly DispatcherTimer _responsiveTimer;
     private readonly DispatcherTimer _autoReviewTimer;
@@ -100,8 +102,11 @@ public partial class MainWindow : Window
         _userSession = userSession;
         _project = _library.ActiveProject;
         _workspaceSyncService = new WorkspaceSyncService(_storage);
+        _publishingStateStore = new PublishingStateStore(_storage.DataDirectory);
         _backupService = new LibraryBackupService(_storage);
         _backupSettingsStore = new BackupSettingsStore(_storage.DataDirectory);
+        _cloudBackupCoordinator = new CloudBackupCoordinator(_storage.DataDirectory);
+        _cloudBackupCoordinator.StatusChanged += CloudBackupCoordinator_StatusChanged;
         _aiConfigStore = new SeparatedAiConfigStore(_storage, new WindowsCredentialSecretStore());
         _editorPreferencesStore = new EditorPreferencesStore(_storage.DataDirectory);
         _updateSettingsStore = new AppUpdateSettingsStore(_storage.DataDirectory);
@@ -139,6 +144,7 @@ public partial class MainWindow : Window
                 _backupSettings = new BackupSettings();
                 _backupService = CreateBackupService(_backupSettings);
             }
+            await _cloudBackupCoordinator.InitializeAsync(_backupService.BackupDirectory);
             _library = await _storage.LoadLibraryAsync();
             var interruptedTasks = AiTaskCenterService.RecoverInterruptedTasks(_library.AiTasks);
             _project = _library.ActiveProject;
@@ -163,7 +169,11 @@ public partial class MainWindow : Window
             RefreshUpdateButton();
             // Materialize schema defaults immediately; the workspace store skips unchanged chapter files.
             await _storage.SaveLibraryAsync(_library);
-            try { await _backupService.CreateAsync(_library, "startup"); }
+            try
+            {
+                var backup = await _backupService.CreateAsync(_library, "startup");
+                _cloudBackupCoordinator.QueueUpload(backup);
+            }
             catch (Exception backupError) { SetStatus($"自动备份暂不可用：{backupError.Message}", "AmberBrush"); }
             SetStatus("已保存", "TealBrush");
             if (interruptedTasks > 0) SetStatus($"已恢复 {interruptedTasks} 个中断的 AI 任务", "AmberBrush");
@@ -181,6 +191,9 @@ public partial class MainWindow : Window
         AnimateEntrance(ChapterSidebar, 6);
         AnimateEntrance(WritePanel, 8);
         AnimateEntrance(InspectorPanel, 8);
+        AnimateEntrance(AiActionGroup, 4);
+        AnimateEntrance(WorkActionGroup, 4);
+        AnimateEntrance(SystemMenuButton, 4);
         ApplyResponsiveLayout();
         ConfigureAutoReviewTimer();
         _writingDateTimer.Start();
@@ -240,11 +253,20 @@ public partial class MainWindow : Window
     {
         var available = _availableUpdate?.IsUpdateAvailable == true;
         UpdateBadge.Visibility = available ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.Header = available
+            ? $"应用更新 · v{_availableUpdate!.Manifest.Version}…"
+            : "应用更新…";
         UpdateButton.ToolTip = available
             ? $"应用更新 · v{_availableUpdate!.Manifest.Version} 可用"
             : string.IsNullOrWhiteSpace(_updateSettings.FeedUrl)
                 ? "应用更新 · 未配置更新源"
                 : "应用更新";
+        var displayName = _userSession?.DisplayName?.Trim();
+        SystemMenuButton.ToolTip = available
+            ? $"系统与账户 · v{_availableUpdate!.Manifest.Version} 可更新"
+            : string.IsNullOrEmpty(displayName)
+                ? "系统与账户"
+                : $"系统与账户 · {displayName}";
     }
 
     private static string CurrentAppVersion()
@@ -544,7 +566,10 @@ public partial class MainWindow : Window
     {
         var displayName = _userSession?.DisplayName?.Trim();
         ProfileAvatarText.Text = string.IsNullOrEmpty(displayName) ? "本" : displayName[..1];
+        ProfileButton.Header = string.IsNullOrEmpty(displayName) ? "本地身份…" : $"{displayName} · 本地身份…";
         ProfileButton.ToolTip = string.IsNullOrEmpty(displayName) ? "本地身份" : $"本地身份：{displayName}";
+        if (_availableUpdate?.IsUpdateAvailable != true)
+            SystemMenuButton.ToolTip = string.IsNullOrEmpty(displayName) ? "系统与账户" : $"系统与账户 · {displayName}";
     }
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -633,8 +658,8 @@ public partial class MainWindow : Window
         var compactTopBar = ActualWidth < 980;
         BrandTitlePanel.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
         TopSaveStatePanel.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
-        ProfileButton.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
-        DeviceSyncButton.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
+        PublishingButtonText.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
+        PublishingButton.Padding = compactTopBar ? new Thickness(0) : new Thickness(9, 0, 9, 0);
         ProjectSwitcher.Width = compactTopBar ? 120 : 150;
         foreach (var navigation in new[] { HomeNav, WriteNav, OutlineNav, ReviewNav, PlanningNav })
         {
@@ -693,6 +718,7 @@ public partial class MainWindow : Window
         _silentUpdateCancellation?.Cancel();
         _silentUpdateCancellation?.Dispose();
         _appUpdateService.Dispose();
+        _cloudBackupCoordinator.Dispose();
         try
         {
             _storage.SaveLibrary(_library);
@@ -1438,7 +1464,11 @@ public partial class MainWindow : Window
         {
             await _storage.SaveLibraryAsync(_library);
             SetStatus("已保存", "TealBrush");
-            try { await _backupService.CreateAsync(_library, "auto"); }
+            try
+            {
+                var backup = await _backupService.CreateAsync(_library, "auto");
+                _cloudBackupCoordinator.QueueUpload(backup);
+            }
             catch (Exception backupError) { SetStatus($"正文已保存 · 自动备份暂不可用：{backupError.Message}", "AmberBrush"); }
         }
         catch (Exception error)
@@ -1454,7 +1484,8 @@ public partial class MainWindow : Window
         try
         {
             await _storage.SaveLibraryAsync(_library);
-            await _backupService.CreateAsync(_library, reason, force: true);
+            var backup = await _backupService.CreateAsync(_library, reason, force: true);
+            _cloudBackupCoordinator.QueueUpload(backup);
             RefreshBackupList();
             return true;
         }
@@ -1470,6 +1501,18 @@ public partial class MainWindow : Window
     {
         SaveStateText.Text = text;
         SaveStateDot.Fill = (Brush)FindResource(brushResource);
+    }
+
+    private void CloudBackupCoordinator_StatusChanged(object? sender, CloudBackupStatus status)
+    {
+        if (Dispatcher.HasShutdownStarted) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            var message = status.FileName.Length == 0
+                ? status.Message
+                : $"{status.Message} · {status.FileName}";
+            SetStatus(message, status.IsError ? "AmberBrush" : "TealBrush");
+        });
     }
 
     private void ProjectTitleBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -1540,6 +1583,19 @@ public partial class MainWindow : Window
         dialog.ShowDialog();
         RefreshAll();
         ScheduleSave();
+    }
+
+    private void OpenPublishingCenter_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var dialog = new PublishingCenterWindow(_project, _publishingStateStore) { Owner = this };
+            dialog.ShowDialog();
+        }
+        catch (Exception error)
+        {
+            SetStatus($"无法打开发布中心：{error.Message}", "AccentBrush");
+        }
     }
 
     private void VolumeMenuButton_Click(object sender, RoutedEventArgs e)
@@ -3573,7 +3629,8 @@ public partial class MainWindow : Window
         try
         {
             await _storage.SaveLibraryAsync(_library);
-            await _backupService.CreateAsync(_library, "manual", force: true);
+            var backup = await _backupService.CreateAsync(_library, "manual", force: true);
+            _cloudBackupCoordinator.QueueUpload(backup);
             RefreshBackupList();
             SetToolsStatus("已创建一个可恢复的完整书库版本。", "TealBrush");
         }
@@ -3593,7 +3650,11 @@ public partial class MainWindow : Window
     {
         var oldService = _backupService;
         var defaultDirectory = Path.Combine(_storage.DataDirectory, "Backups");
-        var dialog = new BackupSettingsWindow(_backupSettings, defaultDirectory) { Owner = this };
+        var dialog = new BackupSettingsWindow(
+            _backupSettings,
+            defaultDirectory,
+            _cloudBackupCoordinator,
+            RestoreCloudBackupAsync) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result is null) return;
 
         try
@@ -3617,9 +3678,14 @@ public partial class MainWindow : Window
             await _backupSettingsStore.SaveAsync(nextSettings);
             _backupSettings = nextSettings;
             _backupService = nextService;
-            await _backupService.CreateAsync(_library, "location-change", force: true);
+            _cloudBackupCoordinator.SetLocalBackupDirectory(_backupService.BackupDirectory);
+            var locationBackup = await _backupService.CreateAsync(_library, "location-change", force: true);
+            _cloudBackupCoordinator.QueueUpload(locationBackup);
             RefreshBackupList();
-            SetStatus("自动备份位置已更新", "TealBrush");
+            var backupLocation = nextSettings.ConnectionMode == BackupConnectionMode.SyncedFolder
+                ? CloudSyncFolderDiscoveryService.GetProviderName(nextSettings.ProviderId)
+                : "本机文件夹";
+            SetStatus($"自动备份已连接到{backupLocation}", "TealBrush");
         }
         catch (Exception error)
         {
@@ -3642,13 +3708,22 @@ public partial class MainWindow : Window
     private async void RestoreBackup_Click(object sender, RoutedEventArgs e)
     {
         if (BackupList.SelectedItem is not BackupListItem selected) return;
+        if (_isBusy)
+        {
+            MessageBox.Show(this, "请等待当前 AI 任务结束后再恢复书库版本。", "恢复书库版本", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         if (MessageBox.Show(this, $"恢复到 {selected.Title} 吗？\n\n当前书库会先保存为新的安全版本。",
                 "恢复书库版本", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-        if (!await CreateSafetyBackupAsync("before-restore")) return;
 
         try
         {
-            _library = await _backupService.RestoreAsync(selected.Info);
+            _saveTimer.Stop();
+            await _storage.SaveLibraryAsync(_library);
+            _library = await _backupService.RestoreWithSafetyBackupAsync(
+                selected.Info,
+                _library);
+            _cloudBackupCoordinator.QueueUpload(_backupService.ListBackups().FirstOrDefault());
             _project = _library.ActiveProject;
             _reviewUndoHistory.Clear();
             RefreshAll();
@@ -3660,6 +3735,34 @@ public partial class MainWindow : Window
         {
             SetToolsStatus($"恢复失败：{error.Message}", "AccentBrush");
         }
+    }
+
+    private async Task RestoreCloudBackupAsync(CloudBackupItem item)
+    {
+        if (_isBusy) throw new InvalidOperationException("请等待当前 AI 任务结束后再恢复书库版本。");
+        var downloaded = await _cloudBackupCoordinator.DownloadAsync(
+            item, _backupService.BackupDirectory);
+        if (!downloaded.IsSuccess || string.IsNullOrWhiteSpace(downloaded.Value))
+            throw new InvalidOperationException(downloaded.Message);
+
+        var downloadedPath = Path.GetFullPath(downloaded.Value);
+        var backup = _backupService.ListBackups().FirstOrDefault(candidate =>
+            string.Equals(
+                Path.GetFullPath(candidate.Path),
+                downloadedPath,
+                StringComparison.OrdinalIgnoreCase));
+        if (backup is null) throw new InvalidDataException("下载的云端文件不是可识别的书库版本。");
+
+        _saveTimer.Stop();
+        await _storage.SaveLibraryAsync(_library);
+        _library = await _backupService.RestoreWithSafetyBackupAsync(backup, _library);
+        _project = _library.ActiveProject;
+        _reviewUndoHistory.Clear();
+        RefreshAll();
+        RefreshToolData();
+        RefreshBackupList();
+        _cloudBackupCoordinator.QueueUpload(_backupService.ListBackups().FirstOrDefault());
+        SetStatus("已恢复云端版本", "TealBrush");
     }
 
     private void RefreshRecycleList()
@@ -4604,6 +4707,15 @@ public partial class MainWindow : Window
         }
     }
 
+    private void SystemMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.ContextMenu is not null)
+        {
+            button.ContextMenu.PlacementTarget = button;
+            button.ContextMenu.IsOpen = true;
+        }
+    }
+
     private void OpenDeviceSync_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy)
@@ -4774,23 +4886,47 @@ public partial class MainWindow : Window
         {
             SetStatus("正在解析稿件…", "AmberBrush");
             var imported = await ManuscriptImportService.ImportAsync(dialog.FileName);
-            var preview = new ManuscriptImportWindow(imported) { Owner = this };
+            var preview = new ManuscriptImportWindow(imported, _project) { Owner = this };
             if (preview.ShowDialog() != true || preview.Result is null)
             {
                 SetStatus("已取消导入", "InkFaintBrush");
                 return;
             }
+            var plan = preview.Result;
+            if (plan.Destination == ManuscriptImportDestination.CurrentChapter
+                && plan.ChapterWriteMode == ManuscriptChapterWriteMode.Replace)
+            {
+                var targetChapter = _project.Chapters.FirstOrDefault(chapter => chapter.Id == plan.TargetChapterId);
+                if (targetChapter is null) throw new InvalidOperationException("目标章节已不存在，请重新导入。");
+                if (MessageBox.Show(this,
+                        $"将用稿件正文覆盖“{targetChapter.Title}”当前的 {ProofreadingService.CountWords(targetChapter.Content):N0} 字。\n\n程序会先创建安全版本，是否继续？",
+                        "覆盖当前章节", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                {
+                    SetStatus("已取消导入", "InkFaintBrush");
+                    return;
+                }
+            }
             if (!await CreateSafetyBackupAsync("before-import-manuscript")) return;
 
-            preview.Result.Id = Guid.NewGuid().ToString("N");
-            _library.Projects.Add(preview.Result);
-            _library.ActiveProjectId = preview.Result.Id;
-            _project = preview.Result;
+            var applied = ManuscriptImportApplicationService.Apply(imported, _project, plan);
+            if (applied.Destination == ManuscriptImportDestination.NewProject)
+            {
+                _library.Projects.Add(applied.Project);
+                _library.ActiveProjectId = applied.Project.Id;
+            }
+            _project = applied.Project;
             ClearReviewStatus();
             RefreshAll();
             ShowWriteView();
             await _storage.SaveLibraryAsync(_library);
-            SetStatus($"已导入《{_project.Title}》", "TealBrush");
+            var status = applied.Destination switch
+            {
+                ManuscriptImportDestination.NewProject => $"已导入《{_project.Title}》 · {applied.ImportedChapterCount} 章",
+                ManuscriptImportDestination.CurrentChapter when applied.ReplacedChapterContent => $"已覆盖当前章节 · {applied.ImportedWordCount:N0} 字",
+                ManuscriptImportDestination.CurrentChapter => $"已追加到当前章节 · {applied.ImportedWordCount:N0} 字",
+                _ => $"已加入当前小说 · {applied.ImportedChapterCount} 章",
+            };
+            SetStatus(status, "TealBrush");
         }
         catch (Exception error)
         {

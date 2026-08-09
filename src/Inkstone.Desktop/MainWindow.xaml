@@ -319,6 +319,9 @@
                                 <MenuItem Header="系列资料库…" Click="OpenSeriesLibrary_Click">
                                     <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="{StaticResource TealBrush}" Text="&#xE8F1;" /></MenuItem.Icon>
                                 </MenuItem>
+                                <MenuItem Header="发布中心…" Click="OpenPublishingCenter_Click">
+                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="{StaticResource TealBrush}" Text="&#xE724;" /></MenuItem.Icon>
+                                </MenuItem>
                                 <Separator />
                                 <MenuItem Header="删除当前小说…" Style="{StaticResource DangerMenuItemStyle}" Click="DeleteProject_Click">
                                     <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" FontSize="13" Foreground="{StaticResource AccentBrush}" Text="&#xE74D;" /></MenuItem.Icon>
@@ -371,69 +374,101 @@
                                          Minimum="0" Maximum="1" Foreground="{StaticResource TealBrush}" Background="{StaticResource LineBrush}" />
                         </Grid>
                     </Button>
-                    <Button x:Name="InspirationButton" Style="{StaticResource IconButton}" ToolTip="AI 灵感" Click="OpenInspiration_Click">
+                    <Border x:Name="AiActionGroup" Height="42" Margin="0,0,7,0" Padding="2" Background="{StaticResource PaperSoftBrush}"
+                            BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="InspirationButton" Width="38" Height="36" Margin="0" Style="{StaticResource IconButton}" ToolTip="AI 灵感" Click="OpenInspiration_Click">
+                                <Grid>
+                                    <TextBlock FontFamily="Segoe Fluent Icons" FontSize="15" Text="&#xE82F;" Foreground="{StaticResource TealBrush}" />
+                                    <Border x:Name="InspirationBadgeBorder" MinWidth="15" Height="15" Padding="3,0" Margin="18,-15,-10,0" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource AccentBrush}" CornerRadius="8" Visibility="Collapsed">
+                                        <TextBlock x:Name="InspirationBadgeText" Text="0" Foreground="White" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </Button>
+                            <Border Width="1" Height="20" Margin="1,0" Background="{StaticResource LineBrush}" VerticalAlignment="Center" />
+                            <Button x:Name="AiTasksButton" Width="38" Height="36" Margin="0" Style="{StaticResource IconButton}" ToolTip="AI 任务中心" Click="OpenAiTasks_Click">
+                                <Grid>
+                                    <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE945;" />
+                                    <Border x:Name="AiTaskBadgeBorder" MinWidth="15" Height="15" Padding="3,0" Margin="18,-15,-10,0"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource TealBrush}" CornerRadius="8" Visibility="Collapsed">
+                                        <TextBlock x:Name="AiTaskBadgeText" Text="0" Foreground="White" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="WorkActionGroup" Height="42" Margin="0,0,7,0" Padding="2" Background="{StaticResource PaperSoftBrush}"
+                            BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="PublishingButton" Height="36" MinWidth="38" Margin="0" Padding="9,0" Style="{StaticResource SecondaryButton}"
+                                    ToolTip="发布中心" Click="OpenPublishingCenter_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock FontFamily="Segoe Fluent Icons" FontSize="14" Text="&#xE724;" Foreground="{StaticResource TealBrush}" />
+                                    <TextBlock x:Name="PublishingButtonText" Margin="7,0,0,0" Text="发布" FontSize="10" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                            <Border Width="1" Height="20" Margin="1,0" Background="{StaticResource LineBrush}" VerticalAlignment="Center" />
+                            <Button x:Name="WorkspaceToolsButton" Width="38" Height="36" Margin="0" Style="{StaticResource IconButton}" ToolTip="搜索、版本与回收站" Click="WorkspaceToolsButton_Click">
+                                <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE721;" />
+                            </Button>
+                            <Button x:Name="ExportButton" Width="38" Height="36" Margin="0" Style="{StaticResource IconButton}" ToolTip="发布、导入或导出" Click="ExportButton_Click">
+                                <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE896;" />
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="导出纯文本…" Click="ExportText_Click" />
+                                        <MenuItem Header="高级导出…" Click="AdvancedExport_Click">
+                                            <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE898;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="发布到小说平台…" Click="OpenPublishingCenter_Click">
+                                            <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE724;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <Separator />
+                                        <MenuItem Header="设备同步…" Click="OpenDeviceSync_Click">
+                                            <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE895;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <MenuItem Header="导出项目备份…" Click="ExportBackup_Click" />
+                                        <MenuItem Header="自动备份位置…" Click="OpenBackupSettings_Click">
+                                            <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8B7;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                                        </MenuItem>
+                                        <Separator />
+                                        <MenuItem Header="导入稿件…" Click="ImportManuscript_Click" />
+                                        <MenuItem Header="导入项目备份…" Click="ImportBackup_Click" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="SystemMenuButton" Width="40" Height="40" Margin="0" Style="{StaticResource IconButton}" ToolTip="系统与账户" Click="SystemMenuButton_Click">
                         <Grid>
-                            <Border Width="28" Height="28" CornerRadius="7" Background="{StaticResource TealSoftBrush}" BorderBrush="#C9E3DD" BorderThickness="1">
-                                <TextBlock FontFamily="Segoe Fluent Icons" FontSize="15" Text="&#xE82F;" Foreground="{StaticResource TealBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Width="29" Height="29" CornerRadius="7" Background="{StaticResource TealSoftBrush}" BorderBrush="#C9E3DD" BorderThickness="1">
+                                <TextBlock x:Name="ProfileAvatarText" Text="本" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Foreground="{StaticResource TealBrush}" FontSize="11" FontWeight="SemiBold" />
                             </Border>
-                            <Border x:Name="InspirationBadgeBorder" MinWidth="15" Height="15" Padding="3,0" Margin="18,-15,-10,0" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource AccentBrush}" CornerRadius="8" Visibility="Collapsed">
-                                <TextBlock x:Name="InspirationBadgeText" Text="0" Foreground="White" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
+                            <Ellipse x:Name="UpdateBadge" Width="7" Height="7" Margin="19,-17,-5,0" Fill="{StaticResource AccentBrush}" Visibility="Collapsed" />
                         </Grid>
-                    </Button>
-                    <Button x:Name="AiTasksButton" Style="{StaticResource IconButton}" ToolTip="AI 任务中心" Click="OpenAiTasks_Click">
-                        <Grid>
-                            <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE945;" />
-                            <Border x:Name="AiTaskBadgeBorder" MinWidth="15" Height="15" Padding="3,0" Margin="18,-15,-10,0"
-                                    HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource TealBrush}" CornerRadius="8" Visibility="Collapsed">
-                                <TextBlock x:Name="AiTaskBadgeText" Text="0" Foreground="White" FontSize="8" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </Grid>
-                    </Button>
-                    <Button x:Name="EditorExperienceButton" Style="{StaticResource IconButton}" ToolTip="编辑体验" Click="OpenEditorExperience_Click">
-                        <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE8D2;" />
-                    </Button>
-                    <Button x:Name="ProfileButton" Style="{StaticResource IconButton}" ToolTip="本地身份" Click="OpenProfile_Click">
-                        <Border Width="27" Height="27" CornerRadius="7" Background="{StaticResource TealSoftBrush}" BorderBrush="#C9E3DD" BorderThickness="1">
-                            <TextBlock x:Name="ProfileAvatarText" Text="本" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Foreground="{StaticResource TealBrush}" FontSize="11" FontWeight="SemiBold" />
-                        </Border>
-                    </Button>
-                    <Button x:Name="WorkspaceToolsButton" Style="{StaticResource IconButton}" ToolTip="搜索、版本与回收站" Click="WorkspaceToolsButton_Click">
-                        <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE721;" />
-                    </Button>
-                    <Button x:Name="DeviceSyncButton" Style="{StaticResource IconButton}" ToolTip="设备同步" Click="OpenDeviceSync_Click">
-                        <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE895;" />
-                    </Button>
-                    <Button x:Name="ExportButton" Style="{StaticResource IconButton}" ToolTip="导入或导出" Click="ExportButton_Click">
-                        <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE896;" />
                         <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="导出纯文本…" Click="ExportText_Click" />
-                                <MenuItem Header="高级导出…" Click="AdvancedExport_Click">
-                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE898;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="设备同步…" Click="OpenDeviceSync_Click">
-                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE895;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
-                                </MenuItem>
-                                <MenuItem Header="导出项目备份…" Click="ExportBackup_Click" />
-                                <MenuItem Header="自动备份位置…" Click="OpenBackupSettings_Click">
-                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8B7;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                            <ContextMenu Placement="Bottom" HorizontalOffset="-170" VerticalOffset="4">
+                                <MenuItem x:Name="ProfileButton" Header="本地身份…" ToolTip="本地身份" Click="OpenProfile_Click">
+                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE77B;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
                                 </MenuItem>
                                 <Separator />
-                                <MenuItem Header="导入稿件…" Click="ImportManuscript_Click" />
-                                <MenuItem Header="导入项目备份…" Click="ImportBackup_Click" />
+                                <MenuItem x:Name="EditorExperienceButton" Header="编辑体验…" ToolTip="编辑体验" Click="OpenEditorExperience_Click">
+                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8D2;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem x:Name="SettingsButton" Header="AI 设置…" ToolTip="AI 设置" Click="OpenSettings_Click">
+                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE713;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem x:Name="DeviceSyncButton" Header="设备同步与备份…" ToolTip="设备同步" Click="OpenDeviceSync_Click">
+                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE895;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                                </MenuItem>
+                                <Separator />
+                                <MenuItem x:Name="UpdateButton" Header="应用更新…" ToolTip="应用更新" Click="OpenUpdate_Click">
+                                    <MenuItem.Icon><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE895;" Foreground="{StaticResource TealBrush}" /></MenuItem.Icon>
+                                </MenuItem>
                             </ContextMenu>
                         </Button.ContextMenu>
-                    </Button>
-                    <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Margin="5,0,0,0" ToolTip="AI 设置" Click="OpenSettings_Click">
-                        <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE713;" />
-                    </Button>
-                    <Button x:Name="UpdateButton" Style="{StaticResource IconButton}" ToolTip="应用更新" Click="OpenUpdate_Click">
-                        <Grid>
-                            <TextBlock FontFamily="Segoe Fluent Icons" FontSize="16" Text="&#xE895;" />
-                            <Ellipse x:Name="UpdateBadge" Width="7" Height="7" Margin="17,-15,-4,0" Fill="{StaticResource AccentBrush}" Visibility="Collapsed" />
-                        </Grid>
                     </Button>
                 </StackPanel>
             </Grid>

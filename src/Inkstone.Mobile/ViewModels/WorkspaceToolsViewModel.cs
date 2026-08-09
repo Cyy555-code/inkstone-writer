@@ -18,6 +18,7 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     private readonly AiService _aiService;
     private readonly IAiConfigStore _configStore;
     private readonly IMobileDialogService _dialogs;
+    private readonly WorkspaceOperationGate _operationGate;
     private CancellationTokenSource? _outlineCancellation;
     private CancellationTokenSource? _consistencyCancellation;
     private string? _outlineTaskId;
@@ -31,7 +32,8 @@ public partial class WorkspaceToolsViewModel : ObservableObject
         LibraryBackupService backupService,
         AiService aiService,
         IAiConfigStore configStore,
-        IMobileDialogService dialogs)
+        IMobileDialogService dialogs,
+        WorkspaceOperationGate operationGate)
     {
         _workspace = workspace;
         _storage = storage;
@@ -39,6 +41,7 @@ public partial class WorkspaceToolsViewModel : ObservableObject
         _aiService = aiService;
         _configStore = configStore;
         _dialogs = dialogs;
+        _operationGate = operationGate;
         _workspace.WorkspaceChanged += (_, _) => MainThread.BeginInvokeOnMainThread(RefreshAll);
         _workspace.AiTasksChanged += (_, _) => MainThread.BeginInvokeOnMainThread(RefreshTaskBadge);
     }
@@ -373,6 +376,13 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     private async Task GenerateOutlineAsync()
     {
         if (IsBusy) return;
+        using var operation = _operationGate.TryBeginAiOperation();
+        if (operation is null)
+        {
+            SetStatus("设备同步正在进行，请等待同步完成后再生成大纲。", true);
+            return;
+        }
+
         var project = ActiveProject();
         if (string.IsNullOrWhiteSpace(project.Premise))
         {
@@ -632,6 +642,13 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     private async Task RunConsistencyAsync()
     {
         if (_consistencyCancellation is not null) return;
+        using var operation = _operationGate.TryBeginAiOperation();
+        if (operation is null)
+        {
+            SetStatus("设备同步正在进行，请等待同步完成后再运行一致性检查。", true);
+            return;
+        }
+
         var source = CloneProject(ActiveProject());
         if (source.Chapters.All(chapter => string.IsNullOrWhiteSpace(chapter.Content)))
         {
@@ -796,11 +813,20 @@ public partial class WorkspaceToolsViewModel : ObservableObject
                 "恢复书库版本",
                 $"恢复到 {item.Title} 吗？当前书库会先保存为新的安全版本。",
                 "恢复")) return;
-        if (!await CreateSafetyBackupAsync("before-restore")) return;
+
+        using var operation = _operationGate.TryBeginSynchronization();
+        if (operation is null)
+        {
+            SetStatus("AI 任务正在处理书库，请先等待任务完成或在任务中心取消后再恢复版本。", true);
+            return;
+        }
 
         try
         {
-            var library = await _backupService.RestoreAsync(item.Info);
+            await _workspace.SaveNowAsync();
+            var library = await _backupService.RestoreWithSafetyBackupAsync(
+                item.Info,
+                _workspace.Library);
             await _workspace.ReplaceLibraryAsync(library, "已恢复历史版本");
             RefreshAll();
             SetStatus($"已恢复到 {item.Title}。", false);

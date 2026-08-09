@@ -10,6 +10,7 @@ public sealed class MobileAutoReviewService(
 {
     private IDispatcherTimer? _timer;
     private bool _running;
+    private Task _tickTask = Task.CompletedTask;
 
     public async Task StartAsync()
     {
@@ -38,19 +39,44 @@ public sealed class MobileAutoReviewService(
         });
     }
 
-    private async void OnTick(object? sender, EventArgs e)
+    public Task WaitForIdleAsync() => _tickTask;
+
+    private void OnTick(object? sender, EventArgs e)
     {
         if (_running || _timer is null) return;
         _running = true;
         _timer.Stop();
+        _tickTask = RunTickAsync();
+    }
+
+    private async Task RunTickAsync()
+    {
         try
         {
             await reviewViewModel.RunAutomaticAiReviewAsync();
         }
+        catch (OperationCanceledException)
+        {
+            System.Diagnostics.Debug.WriteLine("Automatic review tick was cancelled.");
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Debug.WriteLine($"Automatic review tick failed: {error.Message}");
+        }
         finally
         {
-            _running = false;
-            await RefreshAsync();
+            try
+            {
+                await RefreshAsync();
+            }
+            catch (Exception error)
+            {
+                System.Diagnostics.Debug.WriteLine($"Automatic review timer could not restart: {error.Message}");
+            }
+            finally
+            {
+                _running = false;
+            }
         }
     }
 

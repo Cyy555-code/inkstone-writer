@@ -3,7 +3,7 @@ using Inkstone.Mobile.ViewModels;
 
 namespace Inkstone.Mobile;
 
-public partial class AiSettingsPage : ContentPage
+public partial class AiSettingsPage : ContentView, IPrimarySectionView
 {
     private readonly AiSettingsViewModel _viewModel;
 
@@ -13,9 +13,13 @@ public partial class AiSettingsPage : ContentPage
         BindingContext = _viewModel = viewModel;
     }
 
-    protected override async void OnAppearing()
+    public string Route => "settings";
+    public View SwipeSurface => PrimarySwipeSurface;
+    public void Deactivate() { }
+    public bool HandleBack() => false;
+
+    public async Task ActivateAsync()
     {
-        base.OnAppearing();
         await _viewModel.InitializeAsync();
         await _viewModel.RefreshProfileAsync();
         _viewModel.RefreshStatistics();
@@ -35,4 +39,5 @@ public partial class AiSettingsPage : ContentPage
     {
         await UiAnimations.NavigateAsync(this, "devicesync", direction: 1);
     }
+
 }
