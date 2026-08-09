@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Inkstone.Mobile.AiTasksPage"
+    x:Name="RootPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:Inkstone.Mobile.ViewModels"
+    x:DataType="viewModels:AiTaskCenterViewModel"
+    BackgroundColor="{StaticResource CanvasColor}">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
+        <Border
+            Margin="14,8,14,4"
+            Padding="8,4"
+            HeightRequest="64"
+            BackgroundColor="{StaticResource PaperColor}"
+            Stroke="{StaticResource LineColor}"
+            StrokeThickness="1">
+            <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+            <Border.Shadow><Shadow Brush="#1E000000" Offset="0,3" Radius="12" Opacity="0.18" /></Border.Shadow>
+            <Grid ColumnDefinitions="44,*,44">
+                <ImageButton Source="icon_back.svg" Style="{StaticResource CompactImageButtonStyle}" Clicked="OnBackClicked" SemanticProperties.Description="返回" />
+                <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                    <Label Text="AI 任务中心" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource InkColor}" HorizontalTextAlignment="Center" />
+                    <Label Text="{Binding TaskSummary}" FontSize="9" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+                <Image Grid.Column="2" Source="icon_sparkle.svg" WidthRequest="22" HeightRequest="22" HorizontalOptions="Center" VerticalOptions="Center" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="16,8,16,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Picker ItemsSource="{Binding FilterChoices}" ItemDisplayBinding="{Binding Label}" SelectedItem="{Binding SelectedFilter, Mode=TwoWay}" Style="{StaticResource FieldPickerStyle}" />
+            <Button Grid.Column="1" Text="清理记录" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding ClearCompletedCommand}" />
+        </Grid>
+
+        <Border
+            Grid.Row="2"
+            Margin="16,8,16,0"
+            Padding="10,8"
+            BackgroundColor="{StaticResource TealSoftColor}"
+            Stroke="{StaticResource TealColor}"
+            StrokeThickness="1"
+            IsVisible="{Binding HasStatus}">
+            <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+            <Label Text="{Binding StatusMessage}" FontSize="10" TextColor="{StaticResource TealColor}" LineBreakMode="WordWrap">
+                <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding HasError}" Value="True"><Setter Property="TextColor" Value="{StaticResource AccentColor}" /></DataTrigger></Label.Triggers>
+            </Label>
+        </Border>
+
+        <CollectionView Grid.Row="3" Margin="16,10,16,18" ItemsSource="{Binding Tasks}" SelectionMode="None">
+            <CollectionView.EmptyView>
+                <VerticalStackLayout Padding="20,72" Spacing="8">
+                    <Image Source="icon_sparkle.svg" WidthRequest="30" HeightRequest="30" HorizontalOptions="Center" Opacity="0.55" />
+                    <Label Text="暂无 AI 任务" FontSize="13" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="viewModels:AiTaskToolItem">
+                    <Border Margin="0,0,0,9" Padding="13,11" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="{Binding TypeLabel}" FontSize="9" FontAttributes="Bold" TextColor="{StaticResource TealColor}" />
+                                <Label Text="{Binding Title}" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource InkColor}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                            <Border Grid.Column="1" Padding="7,3" BackgroundColor="{StaticResource PaperSoftColor}" StrokeThickness="0" VerticalOptions="Start">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="5" /></Border.StrokeShape>
+                                <Label Text="{Binding StatusLabel}" FontSize="9" FontAttributes="Bold" TextColor="{StaticResource InkSoftColor}" />
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding StatusKey}" Value="Running"><Setter Property="BackgroundColor" Value="{StaticResource TealSoftColor}" /></DataTrigger>
+                                    <DataTrigger TargetType="Border" Binding="{Binding StatusKey}" Value="Failed"><Setter Property="BackgroundColor" Value="{StaticResource AccentSoftColor}" /></DataTrigger>
+                                    <DataTrigger TargetType="Border" Binding="{Binding StatusKey}" Value="Interrupted"><Setter Property="BackgroundColor" Value="{StaticResource WarmSoftColor}" /></DataTrigger>
+                                </Border.Triggers>
+                            </Border>
+                            <Label Grid.Row="1" Grid.ColumnSpan="2" Margin="0,6,0,0" Text="{Binding Location}" FontSize="9" TextColor="{StaticResource InkFaintColor}" LineBreakMode="TailTruncation" />
+                            <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasProgress}">
+                                <ProgressBar Progress="{Binding Progress}" ProgressColor="{StaticResource TealColor}" BackgroundColor="{StaticResource LineColor}" HeightRequest="4" VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding ProgressText}" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                            </Grid>
+                            <VerticalStackLayout Grid.Row="3" Grid.ColumnSpan="2" Margin="0,7,0,0" Spacing="3">
+                                <Label Text="{Binding Message}" FontSize="11" TextColor="{StaticResource InkSoftColor}" LineBreakMode="WordWrap" />
+                                <Label Text="{Binding Error}" FontSize="9" TextColor="{StaticResource AccentColor}" LineBreakMode="WordWrap" IsVisible="{Binding HasError}" />
+                            </VerticalStackLayout>
+                            <Grid Grid.Row="4" Grid.ColumnSpan="2" Margin="0,9,0,0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                                <Label Text="{Binding CreatedText}" FontSize="9" TextColor="{StaticResource InkFaintColor}" VerticalTextAlignment="Center" />
+                                <Button Grid.Column="1" Text="打开" Style="{StaticResource TextButtonStyle}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.OpenTaskCommand}" CommandParameter="{Binding .}" />
+                                <Button Grid.Column="2" Text="取消" Style="{StaticResource TextButtonStyle}" TextColor="{StaticResource AccentColor}" IsVisible="{Binding CanCancel}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.CancelTaskCommand}" CommandParameter="{Binding .}" />
+                                <Button Grid.Column="3" Text="重试" Style="{StaticResource TextButtonStyle}" TextColor="{StaticResource TealColor}" IsVisible="{Binding CanRetry}" Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.RetryTaskCommand}" CommandParameter="{Binding .}" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+</ContentPage>

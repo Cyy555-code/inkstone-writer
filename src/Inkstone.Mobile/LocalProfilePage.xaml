@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Inkstone.Mobile.LocalProfilePage"
+    x:Name="RootPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:Inkstone.Mobile.ViewModels"
+    x:DataType="viewModels:LocalProfileViewModel"
+    BackgroundColor="{StaticResource CanvasColor}">
+
+    <ScrollView>
+        <VerticalStackLayout
+            x:Name="ProfileContent"
+            Padding="24,42,24,28"
+            Spacing="18"
+            Opacity="0"
+            TranslationY="8">
+            <Grid ColumnDefinitions="58,*" ColumnSpacing="14">
+                <Border WidthRequest="54" HeightRequest="54" BackgroundColor="{StaticResource InkColor}" StrokeThickness="0">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                    <Label Text="砚" FontFamily="KaiTi" FontSize="26" TextColor="White" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                </Border>
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="砚台" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Label Text="小说写作工作台" FontSize="10" TextColor="{StaticResource InkFaintColor}" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <BoxView WidthRequest="38" HeightRequest="3" HorizontalOptions="Start" Color="{StaticResource AccentColor}" />
+
+            <Label Text="{Binding Heading}" FontSize="24" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+
+            <Grid ColumnDefinitions="48,*" ColumnSpacing="12">
+                <Border WidthRequest="44" HeightRequest="44" BackgroundColor="{StaticResource TealSoftColor}" Stroke="{StaticResource TealColor}" StrokeThickness="1">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                    <Label Text="{Binding AvatarInitial}" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TealColor}" HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+                </Border>
+                <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                    <Label Text="本地身份" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                    <Label Text="当前设备的创作空间" FontSize="10" TextColor="{StaticResource InkFaintColor}" />
+                </VerticalStackLayout>
+            </Grid>
+
+            <Label Text="你的称呼" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource InkSoftColor}" />
+            <Entry
+                Text="{Binding DisplayName, Mode=TwoWay}"
+                Placeholder="输入称呼"
+                MaxLength="32"
+                ReturnType="Done"
+                ReturnCommand="{Binding ContinueCommand}"
+                Style="{StaticResource FieldEntryStyle}"
+                IsEnabled="{Binding CanContinue}" />
+
+            <Border Padding="11,9" BackgroundColor="{StaticResource TealSoftColor}" Stroke="{StaticResource TealColor}" StrokeThickness="1" IsVisible="{Binding HasStatus}">
+                <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                <Label Text="{Binding StatusMessage}" FontSize="11" TextColor="{StaticResource TealColor}" LineBreakMode="WordWrap">
+                    <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding HasError}" Value="True"><Setter Property="TextColor" Value="{StaticResource AccentColor}" /></DataTrigger></Label.Triggers>
+                </Label>
+                <Border.Triggers><DataTrigger TargetType="Border" Binding="{Binding HasError}" Value="True"><Setter Property="Stroke" Value="{StaticResource AccentColor}" /><Setter Property="BackgroundColor" Value="{StaticResource AccentSoftColor}" /></DataTrigger></Border.Triggers>
+            </Border>
+
+            <Button Text="{Binding ContinueButtonText}" Style="{StaticResource TealButtonStyle}" Command="{Binding ContinueCommand}" IsEnabled="{Binding CanContinue}" />
+            <Button Text="暂不设置，直接进入" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding SkipCommand}" IsEnabled="{Binding CanContinue}" IsVisible="{Binding CanSkipProfile}" />
+
+            <Grid Margin="0,8,0,0" Padding="12,11" ColumnDefinitions="*,Auto" BackgroundColor="{StaticResource PaperSoftColor}">
+                <VerticalStackLayout Spacing="2"><Label Text="云账号" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource InkColor}" /><Label Text="登录与多设备同步" FontSize="9" TextColor="{StaticResource InkFaintColor}" /></VerticalStackLayout>
+                <Label Grid.Column="1" Text="即将开放" FontSize="9" FontAttributes="Bold" TextColor="{StaticResource WarmColor}" VerticalTextAlignment="Center" />
+            </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

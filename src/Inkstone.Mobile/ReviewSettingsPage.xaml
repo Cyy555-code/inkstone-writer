@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Inkstone.Mobile.ReviewSettingsPage"
+    x:Name="RootPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:viewModels="clr-namespace:Inkstone.Mobile.ViewModels"
+    x:DataType="viewModels:ReviewSettingsViewModel"
+    BackgroundColor="{StaticResource CanvasColor}">
+
+    <ScrollView>
+        <VerticalStackLayout Spacing="0">
+        <Border
+            Margin="14,8,14,4"
+            Padding="8,4"
+            HeightRequest="64"
+            BackgroundColor="{StaticResource PaperColor}"
+            Stroke="{StaticResource LineColor}"
+            StrokeThickness="1">
+            <Border.StrokeShape><RoundRectangle CornerRadius="18" /></Border.StrokeShape>
+            <Border.Shadow><Shadow Brush="#1E000000" Offset="0,3" Radius="12" Opacity="0.18" /></Border.Shadow>
+            <Grid ColumnDefinitions="44,*,44">
+                <ImageButton
+                    Source="icon_back.svg"
+                    Style="{StaticResource CompactImageButtonStyle}"
+                    Clicked="OnBackClicked"
+                    SemanticProperties.Description="返回审校" />
+                <VerticalStackLayout Grid.Column="1" Spacing="0" VerticalOptions="Center">
+                    <Label Text="审校规则" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource InkColor}" HorizontalTextAlignment="Center" />
+                    <Label Text="当前作品的检查规则与词库" FontSize="9" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" />
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
+
+            <VerticalStackLayout Padding="18,14,18,28" Spacing="12">
+                <Label Text="本地审校规则" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+
+                <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                    <Label Text="常见错别字" FontSize="13" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding DetectCommonTypos, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                    <Label Text="标点问题" FontSize="13" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding DetectPunctuation, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                    <Label Text="重复词语" FontSize="13" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding DetectRepeatedWords, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                    <Label Text="多余空格" FontSize="13" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding DetectExtraSpaces, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                    <Label Text="“的 / 地”用法" FontSize="13" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                    <Switch Grid.Column="1" IsToggled="{Binding DetectDeDiUsage, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" Padding="0,4">
+                    <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                        <Label Text="长句提醒" FontSize="13" TextColor="{StaticResource InkSoftColor}" />
+                        <Label Text="超过设定字数后给出表达建议" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                    </VerticalStackLayout>
+                    <Switch Grid.Column="1" IsToggled="{Binding DetectLongSentences, Mode=TwoWay}" OnColor="{StaticResource TealColor}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,112" ColumnSpacing="10">
+                    <Label Text="长句提醒阈值" FontSize="12" TextColor="{StaticResource InkSoftColor}" VerticalTextAlignment="Center" />
+                    <Entry
+                        Grid.Column="1"
+                        Text="{Binding LongSentenceThresholdText, Mode=TwoWay}"
+                        Keyboard="Numeric"
+                        MaxLength="3"
+                        HorizontalTextAlignment="Center"
+                        Style="{StaticResource FieldEntryStyle}" />
+                </Grid>
+
+                <BoxView Margin="0,7,0,3" HeightRequest="1" Color="{StaticResource LineColor}" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="2">
+                        <Label Text="自定义词库" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource InkColor}" />
+                        <Label Text="错词替换、专有名词保护与忽略词" FontSize="9" TextColor="{StaticResource InkFaintColor}" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="1" Text="{Binding DictionaryCountText}" FontSize="10" TextColor="{StaticResource TealColor}" VerticalTextAlignment="Center" />
+                </Grid>
+
+                <Picker
+                    ItemsSource="{Binding DictionaryTypeChoices}"
+                    ItemDisplayBinding="{Binding Label}"
+                    SelectedItem="{Binding SelectedDictionaryType, Mode=TwoWay}"
+                    Style="{StaticResource FieldPickerStyle}" />
+                <Entry Text="{Binding DictionaryTerm, Mode=TwoWay}" Placeholder="词语或错误写法" Style="{StaticResource FieldEntryStyle}" />
+                <Entry
+                    Text="{Binding DictionaryReplacement, Mode=TwoWay}"
+                    Placeholder="正确写法"
+                    Style="{StaticResource FieldEntryStyle}"
+                    IsVisible="{Binding IsReplacementType}" />
+                <Entry Text="{Binding DictionaryNote, Mode=TwoWay}" Placeholder="备注，可留空" Style="{StaticResource FieldEntryStyle}" />
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <Button
+                        Text="取消编辑"
+                        Style="{StaticResource TextButtonStyle}"
+                        Command="{Binding CancelDictionaryEditCommand}"
+                        IsVisible="{Binding IsEditingEntry}" />
+                    <Button
+                        Grid.Column="1"
+                        Text="{Binding DictionaryActionText}"
+                        Style="{StaticResource TealButtonStyle}"
+                        Command="{Binding SaveDictionaryCommand}" />
+                </Grid>
+
+                <Label
+                    Text="还没有自定义词条"
+                    Padding="12,24"
+                    FontSize="11"
+                    TextColor="{StaticResource InkFaintColor}"
+                    HorizontalTextAlignment="Center"
+                    IsVisible="{Binding HasNoDictionaryItems}" />
+
+                <VerticalStackLayout Spacing="8" BindableLayout.ItemsSource="{Binding DictionaryItems}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="viewModels:MobileDictionaryItem">
+                            <Border Padding="12,10" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                    <VerticalStackLayout Spacing="3">
+                                        <Label Text="{Binding TypeLabel}" FontSize="9" FontAttributes="Bold" TextColor="{StaticResource TealColor}" />
+                                        <Label Text="{Binding DisplayText}" FontSize="13" FontAttributes="Bold" TextColor="{StaticResource InkColor}" LineBreakMode="WordWrap" />
+                                        <Label Text="{Binding Note}" FontSize="9" TextColor="{StaticResource InkFaintColor}" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                    <Button
+                                        Grid.Column="1"
+                                        Text="编辑"
+                                        Style="{StaticResource TextButtonStyle}"
+                                        Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.EditDictionaryCommand}"
+                                        CommandParameter="{Binding .}" />
+                                    <Button
+                                        Grid.Column="2"
+                                        Text="删除"
+                                        Style="{StaticResource TextButtonStyle}"
+                                        TextColor="{StaticResource AccentColor}"
+                                        Command="{Binding Source={x:Reference RootPage}, Path=BindingContext.DeleteDictionaryCommand}"
+                                        CommandParameter="{Binding .}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
+        <Border Padding="16,10" BackgroundColor="{StaticResource PaperColor}" Stroke="{StaticResource LineColor}" StrokeThickness="1,1,1,0">
+            <VerticalStackLayout Spacing="8">
+                <Border Padding="10,8" BackgroundColor="{StaticResource TealSoftColor}" Stroke="{StaticResource TealColor}" StrokeThickness="1" IsVisible="{Binding HasStatus}">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                    <Label Text="{Binding StatusMessage}" FontSize="10" TextColor="{StaticResource TealColor}" LineBreakMode="WordWrap">
+                        <Label.Triggers><DataTrigger TargetType="Label" Binding="{Binding HasError}" Value="True"><Setter Property="TextColor" Value="{StaticResource AccentColor}" /></DataTrigger></Label.Triggers>
+                    </Label>
+                </Border>
+                <Button Text="保存设置" Style="{StaticResource TealButtonStyle}" Command="{Binding SaveSettingsCommand}" />
+            </VerticalStackLayout>
+        </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

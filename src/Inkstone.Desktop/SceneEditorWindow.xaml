@@ -1,0 +1,81 @@
+<Window x:Class="Inkstone.Desktop.SceneEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="编辑场景" Width="760" Height="720" MinWidth="680" MinHeight="620"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="82" /><RowDefinition Height="*" /><RowDefinition Height="68" /></Grid.RowDefinitions>
+        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="SceneWindowTitleText" Text="新建场景" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Margin="0,5,0,0" Text="把一章拆成可移动、可追踪的叙事单元。" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="24,20,24,24">
+                <TextBlock Text="场景标题" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                <TextBox x:Name="SceneTitleBox" Margin="0,7,0,15" Height="40" MaxLength="120" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="所属章节" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                        <ComboBox x:Name="SceneChapterCombo" Margin="0,7,0,15" Height="40" Style="{StaticResource ProjectComboBoxStyle}" DisplayMemberPath="DisplayText" SelectedValuePath="Id" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="场景状态" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                        <ComboBox x:Name="SceneStatusCombo" Margin="0,7,0,15" Height="40" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0">
+                            <ComboBoxItem Content="计划中" Tag="Planned" /><ComboBoxItem Content="草稿" Tag="Draft" /><ComboBoxItem Content="修订中" Tag="Revising" /><ComboBoxItem Content="已完成" Tag="Done" />
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="视角人物" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                        <TextBox x:Name="ScenePovBox" Margin="0,7,0,15" Height="40" MaxLength="80" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="故事时间" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                        <TextBox x:Name="SceneTimeBox" Margin="0,7,0,15" Height="40" MaxLength="80" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="地点" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                <TextBox x:Name="SceneLocationBox" Margin="0,7,0,15" Height="40" MaxLength="120" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="场景目标" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                        <TextBox x:Name="SceneGoalBox" Margin="0,7,0,15" Height="82" MaxLength="500" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="冲突 / 阻力" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                        <TextBox x:Name="SceneConflictBox" Margin="0,7,0,15" Height="82" MaxLength="500" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="场景结果" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                <TextBox x:Name="SceneOutcomeBox" Margin="0,7,0,15" Height="78" MaxLength="500" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+                <TextBlock Text="备注" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                <TextBox x:Name="SceneNotesBox" Margin="0,7,0,0" Height="90" MaxLength="800" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="DeleteSceneButton" Width="92" Style="{StaticResource SecondaryButton}" Content="删除场景" Foreground="{StaticResource AccentBrush}" Visibility="Collapsed" Click="Delete_Click" />
+                    <TextBlock x:Name="SceneStatusText" Margin="10,0,0,0" Foreground="{StaticResource AccentBrush}" FontSize="10" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Width="86" Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" />
+                    <Button x:Name="SaveSceneButton" Width="104" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="保存场景" Click="Save_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

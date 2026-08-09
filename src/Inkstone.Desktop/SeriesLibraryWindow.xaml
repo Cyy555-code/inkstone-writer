@@ -1,0 +1,342 @@
+<Window x:Class="Inkstone.Desktop.SeriesLibraryWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="系列资料库" Width="1180" Height="760" MinWidth="800" MinHeight="620"
+        WindowStartupLocation="CenterOwner" Loaded="Window_Loaded" SizeChanged="Window_SizeChanged">
+    <Window.Resources>
+        <Style x:Key="SectionCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource InkFaintBrush}" />
+        </Style>
+        <Style x:Key="CompactCombo" TargetType="ComboBox" BasedOn="{StaticResource ProjectComboBoxStyle}">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="MinWidth" Value="112" />
+        </Style>
+        <Style x:Key="SurfaceTab" TargetType="RadioButton" BasedOn="{StaticResource NavButton}">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinWidth" Value="76" />
+        </Style>
+        <Style x:Key="FlatList" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <DataTemplate x:Key="SeriesTemplate">
+            <Border x:Name="Chrome" Margin="0,0,0,5" Padding="10,9" Background="Transparent" CornerRadius="7">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="26" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Border Width="24" Height="24" CornerRadius="6" Background="{StaticResource TealSoftBrush}">
+                        <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8F1;" Foreground="{StaticResource TealBrush}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Margin="0,2,0,0" Text="{Binding Meta}" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}" Value="True">
+                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource TealSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsMouseOver}" Value="True">
+                    <Setter TargetName="Chrome" Property="Background" Value="#F0F4F1" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate x:Key="KnowledgeTemplate">
+            <Border x:Name="Chrome" Margin="0,0,0,7" Padding="10" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7" RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform><TranslateTransform Y="0" /></Border.RenderTransform>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Border Width="34" Height="34" CornerRadius="7" Background="{Binding TintBrush}" ClipToBounds="True">
+                        <Grid>
+                            <TextBlock Text="{Binding Initial}" Foreground="{Binding AccentBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="9,0,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{Binding TypeLabel}" Foreground="{Binding AccentBrush}" FontSize="9" />
+                        </Grid>
+                        <TextBlock Margin="0,4,0,0" Text="{Binding Summary}" Foreground="{StaticResource InkSoftBrush}" FontSize="9" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Margin="0,4,0,0" Text="{Binding TagText}" Foreground="{StaticResource InkFaintBrush}" FontSize="8" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsSelected}" Value="True">
+                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource TealBrush}" />
+                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource TealSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsMouseOver}" Value="True">
+                    <Setter TargetName="Chrome" Property="RenderTransform"><Setter.Value><TranslateTransform Y="-1" /></Setter.Value></Setter>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate x:Key="RelationshipTemplate">
+            <Border Margin="0,0,0,6" Padding="9,7" Background="{StaticResource PaperSoftBrush}" CornerRadius="6">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="28" /></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontSize="10" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,3,0,0" Text="{Binding Detail}" Foreground="{StaticResource InkFaintBrush}" FontSize="8" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Width="26" Height="26" Style="{StaticResource IconButton}" Tag="{Binding Id}" Click="DeleteRelationship_Click" ToolTip="删除关系">
+                        <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE74D;" Foreground="{StaticResource AccentBrush}" FontSize="11" />
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid Background="{StaticResource CanvasBrush}">
+        <Grid.RowDefinitions><RowDefinition Height="66" /><RowDefinition Height="*" /><RowDefinition Height="38" /></Grid.RowDefinitions>
+
+        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="18,0">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Width="36" Height="36" CornerRadius="8" Background="{StaticResource InkBrush}">
+                        <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8F1;" Foreground="White" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="系列资料库" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock x:Name="HeaderMetaText" Margin="0,3,0,0" Text="跨作品共享人物、地点与世界规则" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                    </StackPanel>
+                </StackPanel>
+                <Button Grid.Column="1" Width="34" Height="34" Style="{StaticResource IconButton}" Click="Close_Click" ToolTip="关闭">
+                    <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE711;" FontSize="13" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SeriesColumn" Width="210" MinWidth="170" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition x:Name="KnowledgeColumn" Width="300" MinWidth="235" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" MinWidth="270" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition x:Name="SeriesListRow" Height="150" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="32" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="系列" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Width="30" Height="30" Style="{StaticResource IconButton}" Click="NewSeries_Click" ToolTip="新建系列">
+                            <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE710;" Foreground="{StaticResource TealBrush}" FontSize="12" />
+                        </Button>
+                    </Grid>
+                    <ListBox x:Name="SeriesList" Grid.Row="1" Margin="0,8,0,0" Style="{StaticResource FlatList}" ItemTemplate="{StaticResource SeriesTemplate}" SelectionChanged="SeriesList_SelectionChanged" />
+
+                    <StackPanel x:Name="SeriesEditorPanel" Grid.Row="2" Margin="0,11,0,0">
+                        <TextBlock Text="系列名称" Style="{StaticResource SectionCaption}" />
+                        <TextBox x:Name="SeriesNameBox" Margin="0,5,0,0" Style="{StaticResource FieldTextBox}" MaxLength="60" />
+                        <TextBlock Margin="0,9,0,0" Text="系列简介" Style="{StaticResource SectionCaption}" />
+                        <TextBox x:Name="SeriesDescriptionBox" Margin="0,5,0,0" Height="58" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxLength="400" />
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <Button Height="32" Padding="11,0" Style="{StaticResource SecondaryButton}" Click="SaveSeries_Click" Content="保存系列" />
+                            <Button Grid.Column="1" Width="32" Height="32" Margin="6,0,0,0" Style="{StaticResource IconButton}" Click="DeleteSeries_Click" ToolTip="删除系列">
+                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE74D;" Foreground="{StaticResource AccentBrush}" FontSize="12" />
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+
+                    <Separator Grid.Row="3" Margin="0,12" Background="{StaticResource LineBrush}" />
+                    <TextBlock Grid.Row="4" Text="系列作品" Style="{StaticResource SectionCaption}" />
+                    <ListBox x:Name="ProjectMembershipList" Grid.Row="5" Margin="0,7,0,0" Style="{StaticResource FlatList}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Margin="2,5" Content="{Binding Title}" IsChecked="{Binding IsMember}" Tag="{Binding Id}" Click="ProjectMembership_Click" FontSize="10" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="32" /></Grid.ColumnDefinitions>
+                        <TextBlock x:Name="KnowledgeHeadingText" Text="共享资料" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Width="30" Height="30" Style="{StaticResource IconButton}" Click="NewEntry_Click" ToolTip="新建共享资料">
+                            <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE710;" Foreground="{StaticResource TealBrush}" FontSize="12" />
+                        </Button>
+                    </Grid>
+                    <Grid Grid.Row="1" Margin="0,9,0,9">
+                        <Grid.RowDefinitions><RowDefinition Height="36" /><RowDefinition Height="36" /></Grid.RowDefinitions>
+                        <TextBox x:Name="KnowledgeSearchBox" Style="{StaticResource FieldTextBox}" TextChanged="KnowledgeFilter_Changed" ToolTip="搜索名称、别名、标签和自定义字段" />
+                        <Grid Grid.Row="1" Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                            <ComboBox x:Name="KnowledgeTypeFilter" Style="{StaticResource CompactCombo}" SelectionChanged="KnowledgeFilter_Changed">
+                                <ComboBoxItem Content="全部类型" Tag="All" IsSelected="True" />
+                                <ComboBoxItem Content="人物" Tag="Character" /><ComboBoxItem Content="地点" Tag="Location" />
+                                <ComboBoxItem Content="势力" Tag="Faction" /><ComboBoxItem Content="世界规则" Tag="WorldRule" />
+                            </ComboBox>
+                            <ComboBox x:Name="KnowledgeTagFilter" Grid.Column="2" Style="{StaticResource CompactCombo}" SelectionChanged="KnowledgeFilter_Changed" />
+                        </Grid>
+                    </Grid>
+                    <Grid Grid.Row="2">
+                        <ListBox x:Name="KnowledgeList" Style="{StaticResource FlatList}" ItemTemplate="{StaticResource KnowledgeTemplate}" SelectionChanged="KnowledgeList_SelectionChanged" />
+                        <StackPanel x:Name="KnowledgeEmptyPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8F1;" Foreground="{StaticResource LineStrongBrush}" FontSize="27" HorizontalAlignment="Center" />
+                            <TextBlock Margin="0,8,0,0" Text="还没有符合条件的资料" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                        </StackPanel>
+                    </Grid>
+                    <Border Grid.Row="3" Margin="0,9,0,0" Padding="9" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7">
+                        <StackPanel>
+                            <TextBlock Text="从当前作品提升" Style="{StaticResource SectionCaption}" />
+                            <Grid Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="34" /></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="PrivateKnowledgeCombo" Style="{StaticResource CompactCombo}" DisplayMemberPath="Name" />
+                                <Button Grid.Column="1" Width="32" Height="32" Margin="4,0,0,0" Style="{StaticResource IconButton}" Click="PromoteEntry_Click" ToolTip="移动到系列共享资料库">
+                                    <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8E5;" Foreground="{StaticResource TealBrush}" FontSize="12" />
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="4" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="54" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                    <Grid Margin="14,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel x:Name="DetailTitlePanel" VerticalAlignment="Center">
+                            <TextBlock x:Name="DetailHeadingText" Text="资料详情" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock x:Name="DetailMetaText" Margin="0,2,0,0" Text="选择一条资料开始编辑" Foreground="{StaticResource InkFaintBrush}" FontSize="8" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Padding="3" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="DetailTab" Style="{StaticResource SurfaceTab}" Tag="Detail" IsChecked="True" Checked="SurfaceTab_Checked" Content="详情" />
+                                <RadioButton Style="{StaticResource SurfaceTab}" Tag="Graph" Checked="SurfaceTab_Checked" Content="关系图" />
+                                <RadioButton Style="{StaticResource SurfaceTab}" Tag="Family" Checked="SurfaceTab_Checked" Content="家谱" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Grid Grid.Row="1" Margin="14,0,14,14">
+                        <ScrollViewer x:Name="DetailSurface" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="EntryEditorPanel">
+                                <Grid Margin="0,8,0,12">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="82" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <Border Width="72" Height="72" CornerRadius="8" Background="{StaticResource TealSoftBrush}" ClipToBounds="True">
+                                        <Grid>
+                                            <TextBlock x:Name="AvatarInitialText" Text="人" Foreground="{StaticResource TealBrush}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Image x:Name="AvatarImage" Stretch="UniformToFill" />
+                                        </Grid>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="人物头像" Style="{StaticResource SectionCaption}" />
+                                        <WrapPanel Margin="0,7,0,0">
+                                            <Button Height="32" Padding="11,0" Style="{StaticResource SecondaryButton}" Click="ChooseAvatar_Click" Content="选择图片" />
+                                            <Button x:Name="RemoveAvatarButton" Height="32" Margin="6,0,0,0" Padding="10,0" Style="{StaticResource SecondaryButton}" Click="RemoveAvatar_Click" Content="移除" />
+                                        </WrapPanel>
+                                        <TextBlock Margin="0,5,0,0" Text="PNG / JPG，最大约 3 MB" Foreground="{StaticResource InkFaintBrush}" FontSize="8" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="132" /><ColumnDefinition Width="8" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="类型" Style="{StaticResource SectionCaption}" />
+                                        <ComboBox x:Name="EntryTypeCombo" Margin="0,5,0,0" Style="{StaticResource CompactCombo}">
+                                            <ComboBoxItem Content="人物" Tag="Character" IsSelected="True" /><ComboBoxItem Content="地点" Tag="Location" />
+                                            <ComboBoxItem Content="势力" Tag="Faction" /><ComboBoxItem Content="世界规则" Tag="WorldRule" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="名称" Style="{StaticResource SectionCaption}" />
+                                        <TextBox x:Name="EntryNameBox" Margin="0,5,0,0" Style="{StaticResource FieldTextBox}" MaxLength="80" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Margin="0,10,0,0" Text="一句话摘要" Style="{StaticResource SectionCaption}" />
+                                <TextBox x:Name="EntrySummaryBox" Margin="0,5,0,0" Height="62" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" MaxLength="500" />
+                                <Grid Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="别名" Style="{StaticResource SectionCaption}" />
+                                        <TextBox x:Name="EntryAliasesBox" Margin="0,5,0,0" Style="{StaticResource FieldTextBox}" ToolTip="使用逗号分隔" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="标签" Style="{StaticResource SectionCaption}" />
+                                        <TextBox x:Name="EntryTagsBox" Margin="0,5,0,0" Style="{StaticResource FieldTextBox}" ToolTip="使用逗号分隔" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Margin="0,10,0,0" Text="自定义字段" Style="{StaticResource SectionCaption}" />
+                                <TextBox x:Name="EntryCustomFieldsBox" Margin="0,5,0,0" Height="76" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" ToolTip="每行填写“字段名：内容”" />
+                                <TextBlock Margin="0,10,0,0" Text="详细设定" Style="{StaticResource SectionCaption}" />
+                                <TextBox x:Name="EntryNotesBox" Margin="0,5,0,0" Height="110" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+                                <Grid Margin="0,12,0,2">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <Button x:Name="DeleteEntryButton" Height="36" Padding="12,0" Style="{StaticResource SecondaryButton}" Click="DeleteEntry_Click" Content="删除资料" />
+                                    <TextBlock x:Name="EntryStatusText" Grid.Column="1" Margin="10,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Button Grid.Column="2" Height="36" Padding="16,0" Style="{StaticResource PrimaryButton}" Click="SaveEntry_Click" Content="保存资料" />
+                                </Grid>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <Grid x:Name="GraphSurface" Visibility="Collapsed">
+                            <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <Border Margin="0,8,0,10" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7">
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                    <Canvas x:Name="RelationshipCanvas" Width="700" Height="430" Background="Transparent" />
+                                </ScrollViewer>
+                            </Border>
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="210" /></Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="新增关系" Style="{StaticResource SectionCaption}" />
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <ComboBox x:Name="RelationshipSourceCombo" Width="118" Style="{StaticResource CompactCombo}" DisplayMemberPath="Name" />
+                                        <ComboBox x:Name="RelationshipTypeCombo" Width="105" Margin="6,0,0,0" Style="{StaticResource CompactCombo}">
+                                            <ComboBoxItem Content="父母 → 子女" Tag="Parent" IsSelected="True" /><ComboBoxItem Content="配偶" Tag="Spouse" />
+                                            <ComboBoxItem Content="兄弟姐妹" Tag="Sibling" /><ComboBoxItem Content="盟友" Tag="Ally" />
+                                            <ComboBoxItem Content="对手" Tag="Rival" /><ComboBoxItem Content="导师" Tag="Mentor" />
+                                            <ComboBoxItem Content="成员" Tag="Member" /><ComboBoxItem Content="其他" Tag="Other" />
+                                        </ComboBox>
+                                        <ComboBox x:Name="RelationshipTargetCombo" Width="118" Margin="6,0,0,0" Style="{StaticResource CompactCombo}" DisplayMemberPath="Name" />
+                                    </WrapPanel>
+                                    <Grid Margin="0,7,0,0">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="82" /></Grid.ColumnDefinitions>
+                                        <TextBox x:Name="RelationshipLabelBox" Style="{StaticResource FieldTextBox}" MaxLength="40" ToolTip="可选关系说明" />
+                                        <Button Grid.Column="1" Height="36" Margin="7,0,0,0" Style="{StaticResource PrimaryButton}" Click="AddRelationship_Click" Content="添加" />
+                                    </Grid>
+                                    <TextBlock x:Name="RelationshipStatusText" Margin="1,6,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="8" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="已有关系" Style="{StaticResource SectionCaption}" />
+                                    <ListBox x:Name="RelationshipList" Height="112" Margin="0,6,0,0" Style="{StaticResource FlatList}" ItemTemplate="{StaticResource RelationshipTemplate}" />
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+
+                        <Grid x:Name="FamilySurface" Visibility="Collapsed">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                            <TextBlock Margin="1,8,0,8" Text="家谱按“父母 → 子女”关系分层，配偶和兄弟姐妹关系也会显示。" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
+                            <Border Grid.Row="1" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7">
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                    <Canvas x:Name="FamilyCanvas" Width="700" Height="480" Background="Transparent" />
+                                </ScrollViewer>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+            <Grid Margin="16,0">
+                <TextBlock x:Name="WindowStatusText" Text="所有修改会随书库自动保存" Foreground="{StaticResource InkFaintBrush}" FontSize="9" VerticalAlignment="Center" />
+                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource InkFaintBrush}" FontSize="9" Text="系列资料独立保存在本地工作区" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

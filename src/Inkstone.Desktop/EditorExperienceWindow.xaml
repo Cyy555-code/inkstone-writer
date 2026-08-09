@@ -1,0 +1,88 @@
+<Window x:Class="Inkstone.Desktop.EditorExperienceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="编辑体验" Width="720" Height="670" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}"
+        Opacity="0" Loaded="Window_Loaded" Closing="Window_Closing">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="84" /><RowDefinition Height="*" /><RowDefinition Height="68" /></Grid.RowDefinitions>
+
+        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+            <Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="编辑体验" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,5,0,0" Text="排版与输入习惯会应用到所有小说。" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                </StackPanel>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,6" Background="{StaticResource TealSoftBrush}" CornerRadius="6">
+                    <TextBlock Text="实时预览" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="20">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="282" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+
+            <Border Padding="17" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel>
+                    <TextBlock Text="正文排版" FontSize="12" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,15,0,6" Text="正文字体" Foreground="{StaticResource InkSoftBrush}" FontSize="10" />
+                    <ComboBox x:Name="FontFamilyCombo" Height="38" Style="{StaticResource ProjectComboBoxStyle}" DisplayMemberPath="Name" SelectionChanged="Option_Changed" />
+
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="字号" Foreground="{StaticResource InkSoftBrush}" FontSize="10" />
+                        <TextBlock x:Name="FontSizeValueText" Grid.Column="1" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
+                    </Grid>
+                    <Slider x:Name="FontSizeSlider" Margin="0,6,0,0" Minimum="13" Maximum="26" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Option_Changed" />
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="行距" Foreground="{StaticResource InkSoftBrush}" FontSize="10" />
+                        <TextBlock x:Name="LineHeightValueText" Grid.Column="1" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
+                    </Grid>
+                    <Slider x:Name="LineHeightSlider" Margin="0,6,0,0" Minimum="22" Maximum="52" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Option_Changed" />
+
+                    <Grid Margin="0,14,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="正文宽度" Foreground="{StaticResource InkSoftBrush}" FontSize="10" />
+                        <TextBlock x:Name="ContentWidthValueText" Grid.Column="1" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
+                    </Grid>
+                    <Slider x:Name="ContentWidthSlider" Margin="0,6,0,0" Minimum="560" Maximum="980" TickFrequency="20" IsSnapToTickEnabled="True" ValueChanged="Option_Changed" />
+
+                    <Border Margin="0,18,0,13" Height="1" Background="{StaticResource LineBrush}" />
+                    <TextBlock Text="输入辅助" FontSize="12" FontWeight="SemiBold" />
+                    <CheckBox x:Name="TypewriterModeCheckBox" Margin="0,13,0,5" Content="打字机模式（光标跟随屏幕中部）" Click="Option_Changed" />
+                    <CheckBox x:Name="AutoIndentCheckBox" Margin="0,7,0,5" Content="回车后自动空两格" Click="Option_Changed" />
+                    <TextBlock Margin="23,5,0,0" Text="章内查找可使用 Ctrl+F，全书搜索使用 Ctrl+Shift+F。" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" LineHeight="15" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Padding="22" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                    <TextBlock Text="正文预览" Foreground="{StaticResource InkFaintBrush}" FontSize="9" FontWeight="SemiBold" />
+                    <Border Grid.Row="1" Margin="0,15,0,0" Padding="20" Background="{StaticResource PaperSoftBrush}" CornerRadius="7">
+                        <StackPanel x:Name="PreviewContent" MaxWidth="330" HorizontalAlignment="Center">
+                            <TextBlock x:Name="PreviewTitleText" Text="雨夜来信" FontSize="22" FontWeight="Bold" />
+                            <TextBlock x:Name="PreviewBodyText" Margin="0,18,0,0" Text="　　窗外的雨落得很慢，像有人在檐角反复斟酌一句话。&#x0a;&#x0a;　　林砚拆开那封没有署名的信，墨迹仍带着潮气。" TextWrapping="Wrap" Foreground="#303431" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Row="2" Margin="0,15,0,0" Padding="11,9" Background="{StaticResource TealSoftBrush}" CornerRadius="6">
+                        <TextBlock x:Name="PreviewMetaText" Foreground="{StaticResource TealBrush}" FontSize="9" TextWrapping="Wrap" />
+                    </Border>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,0">
+            <Grid>
+                <Button Width="92" HorizontalAlignment="Left" Style="{StaticResource SecondaryButton}" Content="恢复默认" Click="Reset_Click" />
+                <TextBlock x:Name="StatusText" Margin="108,0,190,0" VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}" FontSize="10" TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Width="82" Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" />
+                    <Button x:Name="SaveButton" Width="104" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="保存设置" IsDefault="True" Click="Save_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

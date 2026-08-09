@@ -1,0 +1,104 @@
+<Window x:Class="Inkstone.Desktop.DeviceSyncWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="设备同步" Width="640" Height="620" MinWidth="600" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
+        Background="{StaticResource CanvasBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="84" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="70" />
+        </Grid.RowDefinitions>
+
+        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+            <Grid>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="设备同步" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,5,0,0" Text="通过同步包在桌面端与 Android 端之间传递完整书库" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                </StackPanel>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,6" Background="{StaticResource TealSoftBrush}" CornerRadius="6">
+                    <TextBlock Text="设备设置保持本机" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="22,18,22,20">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <Button x:Name="ExportButton" Height="54" Style="{StaticResource SecondaryButton}" Click="Export_Click">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE74A;" FontSize="16" Margin="0,0,9,0" />
+                            <StackPanel><TextBlock Text="生成同步包" FontWeight="SemiBold" /><TextBlock Text="保存当前完整书库" FontSize="9" Foreground="{StaticResource InkFaintBrush}" /></StackPanel>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ImportButton" Grid.Column="2" Height="54" Style="{StaticResource PrimaryButton}" Click="Import_Click">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE896;" FontSize="16" Margin="0,0,9,0" />
+                            <StackPanel><TextBlock Text="选择同步包" FontWeight="SemiBold" /><TextBlock Text="先预检，再决定是否写入" FontSize="9" Opacity="0.72" /></StackPanel>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <Border x:Name="PreviewPanel" Margin="0,16,0,0" Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Visibility="Collapsed">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel>
+                                <TextBlock Text="同步包预检" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock x:Name="PackageNameText" Margin="0,4,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Padding="9,5" Background="{StaticResource PaperSoftBrush}" CornerRadius="6">
+                                <TextBlock x:Name="WorkspaceRelationText" FontSize="9" FontWeight="SemiBold" />
+                            </Border>
+                        </Grid>
+
+                        <Grid Margin="0,15,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="来源设备" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                <TextBlock x:Name="SourceDeviceText" Margin="0,4,0,0" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="生成时间" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                <TextBlock x:Name="CreatedAtText" Margin="0,4,0,0" FontSize="11" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="书库内容" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                <TextBlock x:Name="ContentCountText" Margin="0,4,0,0" FontSize="11" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="PredictionPanel" Margin="0,12,0,0" Padding="15,13" Background="{StaticResource TealSoftBrush}" BorderBrush="#C9E3DD" BorderThickness="1" CornerRadius="7" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock x:Name="PredictionTitleText" Foreground="{StaticResource TealBrush}" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock x:Name="PredictionDetailText" Margin="0,6,0,0" Foreground="{StaticResource InkSoftBrush}" FontSize="10" TextWrapping="Wrap" LineHeight="17" />
+                    </StackPanel>
+                </Border>
+
+                <CheckBox x:Name="AdoptionCheckBox" Margin="2,13,0,0" Visibility="Collapsed"
+                          Content="我确认接管同步包书库，并以其作品数据替换当前书库"
+                          FontSize="10" FontWeight="SemiBold" Checked="AdoptionChoice_Changed" Unchecked="AdoptionChoice_Changed" />
+
+                <TextBlock Margin="2,14,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" LineHeight="16"
+                           Text="同步包包含作品、章节、系列、创作规划、审校结果、写作统计、AI 用量及任务历史。本地身份、AI 密钥、编辑偏好、更新设置和备份目录保持本机数据。" />
+
+                <Border x:Name="StatusPanel" Margin="0,14,0,0" Padding="12,10" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7" Visibility="Collapsed">
+                    <TextBlock x:Name="StatusText" Foreground="{StaticResource InkSoftBrush}" FontSize="10" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
+            <Grid>
+                <ProgressBar x:Name="BusyProgress" Width="150" Height="3" HorizontalAlignment="Left" VerticalAlignment="Center" IsIndeterminate="True" Visibility="Collapsed" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="CloseButton" Width="86" Style="{StaticResource SecondaryButton}" Content="关闭" IsCancel="True" />
+                    <Button x:Name="ApplyButton" Width="138" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="应用同步包" Visibility="Collapsed" Click="Apply_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

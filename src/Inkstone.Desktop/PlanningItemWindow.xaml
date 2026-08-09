@@ -1,0 +1,58 @@
+<Window x:Class="Inkstone.Desktop.PlanningItemWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="编辑创作规划" Width="610" Height="650" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="82" /><RowDefinition Height="*" /><RowDefinition Height="68" /></Grid.RowDefinitions>
+        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+            <StackPanel VerticalAlignment="Center"><TextBlock x:Name="HeadingText" Text="新建规划" FontSize="20" FontWeight="SemiBold" /><TextBlock x:Name="SubtitleText" Margin="0,5,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="10" /></StackPanel>
+        </Border>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="22,18">
+                <TextBlock x:Name="TitleLabel" Text="标题" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                <TextBox x:Name="TitleBox" Margin="0,7,0,14" Height="40" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
+
+                <StackPanel x:Name="TimelinePanel">
+                    <TextBlock Text="故事时间" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="TimelineTimeBox" Margin="0,7,0,14" Height="40" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" ToolTip="例如：第三天傍晚、七年前" />
+                    <TextBlock Text="事件说明" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="TimelineDescriptionBox" Margin="0,7,0,14" Height="110" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+                    <TextBlock Text="关联章节" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <ComboBox x:Name="TimelineChapterCombo" Margin="0,7,0,0" Height="40" Style="{StaticResource ProjectComboBoxStyle}" DisplayMemberPath="Title" SelectedValuePath="Id" />
+                </StackPanel>
+
+                <StackPanel x:Name="ForeshadowingPanel" Visibility="Collapsed">
+                    <TextBlock Text="设计目的" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="ForeshadowingPurposeBox" Margin="0,7,0,14" Height="62" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="这条伏笔要制造什么期待、误导或人物变化" />
+                    <TextBlock Text="埋设内容" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="ForeshadowingSetupBox" Margin="0,7,0,14" Height="82" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" />
+                    <TextBlock Text="读者可见线索" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="ForeshadowingClueBox" Margin="0,7,0,14" Height="62" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" ToolTip="读者实际能够观察到、但暂时无法完整解释的信息" />
+                    <TextBlock Text="回收方式" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="ForeshadowingPayoffBox" Margin="0,7,0,14" Height="82" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" />
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <StackPanel><TextBlock Text="埋设章节" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" /><ComboBox x:Name="SetupChapterCombo" Margin="0,7,0,0" Height="40" Style="{StaticResource ProjectComboBoxStyle}" DisplayMemberPath="Title" SelectedValuePath="Id" /></StackPanel>
+                        <StackPanel Grid.Column="2"><TextBlock Text="回收章节" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" /><ComboBox x:Name="PayoffChapterCombo" Margin="0,7,0,0" Height="40" Style="{StaticResource ProjectComboBoxStyle}" DisplayMemberPath="Title" SelectedValuePath="Id" /></StackPanel>
+                    </Grid>
+                    <TextBlock Margin="0,14,0,0" Text="设计备注" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="ForeshadowingNotesBox" Margin="0,7,0,0" Height="62" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel x:Name="CharacterArcPanel" Visibility="Collapsed">
+                    <TextBlock Text="起点状态" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="ArcStartBox" Margin="0,7,0,14" Height="74" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" />
+                    <TextBlock Text="关键转折" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="ArcTurningBox" Margin="0,7,0,14" Height="74" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" />
+                    <TextBlock Text="终点状态" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
+                    <TextBox x:Name="ArcEndBox" Margin="0,7,0,0" Height="74" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Grid Margin="0,16,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="180" /></Grid.ColumnDefinitions><TextBlock Text="状态" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" /><ComboBox x:Name="StatusCombo" Grid.Column="1" Height="38" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0"><ComboBoxItem Content="待规划" Tag="Planned" /><ComboBoxItem Content="进行中" Tag="InProgress" /><ComboBoxItem Content="已完成" Tag="Completed" /></ComboBox></Grid>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,0">
+            <Grid><TextBlock x:Name="StatusText" Foreground="{StaticResource AccentBrush}" FontSize="10" VerticalAlignment="Center" /><StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Button Width="86" Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" /><Button Width="100" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="保存" Click="Save_Click" /></StackPanel></Grid>
+        </Border>
+    </Grid>
+</Window>
