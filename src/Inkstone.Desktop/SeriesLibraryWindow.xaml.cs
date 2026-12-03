@@ -769,10 +769,10 @@ public sealed class SeriesKnowledgeListItem
         Avatar = Decode(entry.AvatarImageData);
         (AccentBrush, TintBrush) = entry.Type switch
         {
-            KnowledgeEntryType.Location => (new SolidColorBrush(Color.FromRgb(155, 104, 28)), new SolidColorBrush(Color.FromRgb(255, 246, 228))),
-            KnowledgeEntryType.Faction => (new SolidColorBrush(Color.FromRgb(201, 79, 66)), new SolidColorBrush(Color.FromRgb(255, 241, 239))),
-            KnowledgeEntryType.WorldRule => (new SolidColorBrush(Color.FromRgb(88, 96, 91)), new SolidColorBrush(Color.FromRgb(238, 241, 239))),
-            _ => (new SolidColorBrush(Color.FromRgb(32, 117, 107)), new SolidColorBrush(Color.FromRgb(234, 245, 242))),
+            KnowledgeEntryType.Location => (new SolidColorBrush(Color.FromRgb(161, 107, 34)), new SolidColorBrush(Color.FromRgb(249, 241, 223))),
+            KnowledgeEntryType.Faction => (new SolidColorBrush(Color.FromRgb(184, 67, 57)), new SolidColorBrush(Color.FromRgb(251, 240, 238))),
+            KnowledgeEntryType.WorldRule => (new SolidColorBrush(Color.FromRgb(94, 88, 80)), new SolidColorBrush(Color.FromRgb(239, 234, 224))),
+            _ => (new SolidColorBrush(Color.FromRgb(45, 99, 93)), new SolidColorBrush(Color.FromRgb(233, 241, 239))),
         };
     }
 

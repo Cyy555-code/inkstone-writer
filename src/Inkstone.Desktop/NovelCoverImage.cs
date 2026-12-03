@@ -76,22 +76,25 @@ internal static class NovelCoverImage
     public static NovelCoverPalette Palette(string? genre, string? title)
     {
         var value = (genre ?? string.Empty).Trim();
+        // Classic cloth-bound hardcover literary palettes
         if (value.Contains("悬疑", StringComparison.Ordinal) || value.Contains("推理", StringComparison.Ordinal))
-            return new NovelCoverPalette(Color.FromRgb(31, 54, 50), Color.FromRgb(218, 176, 98));
+            return new NovelCoverPalette(Color.FromRgb(30, 42, 46), Color.FromRgb(212, 169, 98)); // Deep Pine Ink + Antique Brass
         if (value.Contains("言情", StringComparison.Ordinal) || value.Contains("爱情", StringComparison.Ordinal))
-            return new NovelCoverPalette(Color.FromRgb(104, 52, 65), Color.FromRgb(235, 200, 188));
+            return new NovelCoverPalette(Color.FromRgb(94, 45, 52), Color.FromRgb(230, 193, 174)); // Bordeaux Cloth + Rose Gold
         if (value.Contains("玄幻", StringComparison.Ordinal) || value.Contains("奇幻", StringComparison.Ordinal))
-            return new NovelCoverPalette(Color.FromRgb(52, 61, 88), Color.FromRgb(210, 183, 107));
+            return new NovelCoverPalette(Color.FromRgb(43, 47, 68), Color.FromRgb(210, 178, 108)); // Midnight Indigo + Gilt Gold
         if (value.Contains("科幻", StringComparison.Ordinal))
-            return new NovelCoverPalette(Color.FromRgb(35, 59, 78), Color.FromRgb(103, 190, 183));
+            return new NovelCoverPalette(Color.FromRgb(32, 54, 62), Color.FromRgb(161, 199, 198)); // Deep Celadon Slate + Mist Silver
         if (value.Contains("历史", StringComparison.Ordinal) || value.Contains("古言", StringComparison.Ordinal))
-            return new NovelCoverPalette(Color.FromRgb(86, 66, 48), Color.FromRgb(213, 177, 111));
+            return new NovelCoverPalette(Color.FromRgb(74, 52, 38), Color.FromRgb(214, 176, 114)); // Sandalwood Umber + Ochre Gold
+        if (value.Contains("现实", StringComparison.Ordinal) || value.Contains("都市", StringComparison.Ordinal))
+            return new NovelCoverPalette(Color.FromRgb(44, 53, 49), Color.FromRgb(203, 173, 122)); // Moss Charcoal + Warm Linen Gold
 
         var palettes = new[]
         {
-            new NovelCoverPalette(Color.FromRgb(39, 61, 55), Color.FromRgb(193, 151, 84)),
-            new NovelCoverPalette(Color.FromRgb(61, 55, 74), Color.FromRgb(200, 167, 111)),
-            new NovelCoverPalette(Color.FromRgb(57, 68, 76), Color.FromRgb(150, 195, 181)),
+            new NovelCoverPalette(Color.FromRgb(36, 48, 46), Color.FromRgb(208, 171, 106)),
+            new NovelCoverPalette(Color.FromRgb(56, 46, 54), Color.FromRgb(212, 177, 123)),
+            new NovelCoverPalette(Color.FromRgb(46, 56, 62), Color.FromRgb(176, 197, 192)),
         };
         var hash = string.Concat(value, title).Aggregate(17, (current, character) => unchecked(current * 31 + character));
         return palettes[(hash & int.MaxValue) % palettes.Length];

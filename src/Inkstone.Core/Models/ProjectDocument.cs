@@ -2,7 +2,7 @@ namespace Inkstone.Core.Models;
 
 public static class DocumentSchema
 {
-    public const int CurrentVersion = 16;
+    public const int CurrentVersion = 17;
 }
 
 public sealed class LibraryDocument
@@ -137,6 +137,7 @@ public sealed class ProjectDocument
     public int SchemaVersion { get; set; } = DocumentSchema.CurrentVersion;
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string SeriesId { get; set; } = string.Empty;
+    public WorkType WorkType { get; set; } = WorkType.Novel;
     public string Title { get; set; } = "未命名作品";
     public string Premise { get; set; } = string.Empty;
     public NovelProfile Profile { get; set; } = new();
@@ -162,12 +163,19 @@ public sealed class ProjectDocument
         Volumes.FirstOrDefault(volume => volume.Id == ActiveVolumeId)
         ?? Volumes.First();
 
-    public static ProjectDocument CreateBlank(string title, string premise = "")
+    public static ProjectDocument CreateBlank(string title, string premise = "", WorkType workType = WorkType.Novel)
     {
-        var firstVolume = new Volume { Title = "第一卷" };
-        var firstChapter = new Chapter { Title = "第一章", VolumeId = firstVolume.Id };
+        var descriptor = WorkTypeCatalog.Get(workType);
+        var firstVolume = new Volume { Title = descriptor.DefaultContainerTitle };
+        var firstChapter = new Chapter
+        {
+            Title = descriptor.DefaultUnitTitle,
+            VolumeId = firstVolume.Id,
+            Content = workType == WorkType.Screenplay ? "INT. 【地点】 - DAY\r\n\r\n" : string.Empty,
+        };
         return new ProjectDocument
         {
+            WorkType = workType,
             Title = string.IsNullOrWhiteSpace(title) ? "未命名作品" : title.Trim(),
             Premise = premise.Trim(),
             Profile = new NovelProfile(),
@@ -429,6 +437,7 @@ public sealed class DeletedChapter
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public Chapter Chapter { get; set; } = new();
+    public List<ReviewIssue> ReviewIssues { get; set; } = [];
     public int OriginalIndex { get; set; }
     public DateTimeOffset DeletedAt { get; set; } = DateTimeOffset.Now;
 }

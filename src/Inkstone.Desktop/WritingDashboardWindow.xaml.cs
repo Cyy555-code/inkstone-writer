@@ -134,15 +134,15 @@ public partial class WritingDashboardWindow : Window
 
     private static Brush HeatmapBrush(int words, int maximum, bool future)
     {
-        if (future) return new SolidColorBrush(Color.FromRgb(247, 248, 247));
-        if (words <= 0) return new SolidColorBrush(Color.FromRgb(237, 240, 237));
+        if (future) return new SolidColorBrush(Color.FromRgb(244, 240, 233));
+        if (words <= 0) return new SolidColorBrush(Color.FromRgb(235, 229, 219));
         var ratio = words / (double)maximum;
         return ratio switch
         {
-            >= 0.7 => new SolidColorBrush(Color.FromRgb(40, 123, 105)),
-            >= 0.4 => new SolidColorBrush(Color.FromRgb(80, 151, 135)),
-            >= 0.18 => new SolidColorBrush(Color.FromRgb(117, 179, 164)),
-            _ => new SolidColorBrush(Color.FromRgb(205, 228, 222)),
+            >= 0.7 => new SolidColorBrush(Color.FromRgb(45, 99, 93)),
+            >= 0.4 => new SolidColorBrush(Color.FromRgb(82, 136, 128)),
+            >= 0.18 => new SolidColorBrush(Color.FromRgb(136, 179, 171)),
+            _ => new SolidColorBrush(Color.FromRgb(203, 224, 219)),
         };
     }
 

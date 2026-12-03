@@ -10,6 +10,103 @@ using Inkstone.Core.Services;
 var failures = new List<string>();
 var total = 0;
 
+Run("旧作品类型默认为小说，新创剧本使用场次结构", () =>
+{
+    var legacy = JsonSerializer.Deserialize<ProjectDocument>("""{"Title":"旧作品"}""");
+    Assert(legacy?.WorkType == WorkType.Novel, "旧项目缺失 WorkType 时必须保持小说类型");
+
+    var screenplay = ProjectDocument.CreateBlank("白礁", "雾港收到来自未来的信。", WorkType.Screenplay);
+    Assert(screenplay.WorkType == WorkType.Screenplay, "剧本项目类型没有保存");
+    Assert(screenplay.Volumes.Single().Title == "第一幕", "剧本项目默认结构应使用幕");
+    Assert(screenplay.ActiveChapter.Title == "场 1", "剧本项目默认结构应使用场次");
+    Assert(screenplay.ActiveChapter.Content.StartsWith("INT. 【地点】 - DAY", StringComparison.Ordinal), "剧本首场应带可编辑场景标题模板");
+    Assert(WorkTypeCatalog.NewUnitTitle(WorkType.Screenplay, 2) == "场 2", "新场次标题没有使用剧本格式");
+    Assert(WorkTypeCatalog.NewUnitTitle(WorkType.ShortStory, 2) == "第2篇", "短篇作品新篇章标题格式不正确");
+    Assert(WorkTypeCatalog.WholeWorkLabel(WorkType.Screenplay) == "整部剧本", "剧本导出范围文案不正确");
+});
+
+Run("剧本导出为 Fountain 保留标题页、幕和场景顺序", () =>
+{
+    var project = ProjectDocument.CreateBlank("雾港来信", "来自未来的信", WorkType.Screenplay);
+    project.Profile.Author = "砚台示例";
+    project.ActiveChapter.Content = "INT. 旧港邮局 - NIGHT\r\n\r\n林砚站在柜台前。";
+    project.Volumes.Add(new Volume { Id = "act-2", Title = "第二幕" });
+    project.Chapters.Add(new Chapter
+    {
+        Id = "scene-2",
+        Title = "场 2",
+        VolumeId = "act-2",
+        Content = "EXT. 防波堤 - DAWN\n\n林砚走进浓雾。",
+    });
+
+    var fountain = FountainExportService.Build(project);
+    Assert(fountain.StartsWith("Title: 雾港来信\r\nAuthor: 砚台示例\r\nCredit: 来自未来的信\r\n", StringComparison.Ordinal), "Fountain 标题页字段顺序不正确");
+    Assert(fountain.IndexOf("# 第一幕", StringComparison.Ordinal) < fountain.IndexOf("INT. 旧港邮局 - NIGHT", StringComparison.Ordinal), "第一幕结构不正确");
+    Assert(fountain.IndexOf("INT. 旧港邮局 - NIGHT", StringComparison.Ordinal) < fountain.IndexOf("# 第二幕", StringComparison.Ordinal), "Fountain 场景顺序不正确");
+    Assert(fountain.Contains("INT. 旧港邮局 - NIGHT", StringComparison.Ordinal)
+        && fountain.Contains("EXT. 防波堤 - DAWN", StringComparison.Ordinal), "场景正文未写入 Fountain");
+    Assert(!fountain.Replace("\r\n", string.Empty, StringComparison.Ordinal).Contains('\n'), "Fountain 行尾未规范化");
+    try
+    {
+        FountainExportService.Build(ProjectDocument.CreateBlank("普通小说"));
+        throw new InvalidOperationException("普通小说不应导出为 Fountain 剧本");
+    }
+    catch (ArgumentException)
+    {
+    }
+});
+
+Run("剧本高级导出支持 Fountain 选中场次和类型化标题", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        Directory.CreateDirectory(directory);
+        var project = ProjectDocument.CreateBlank("雾港来信", "一个关于未来来信的故事", WorkType.Screenplay);
+        project.ActiveChapter.Content = "INT. 旧港邮局 - NIGHT\n\n林砚停下脚步。";
+        var secondScene = new Chapter
+        {
+            Id = "selected-scene",
+            Title = "场 2",
+            VolumeId = project.ActiveVolumeId,
+            Content = "EXT. 防波堤 - DAWN\n\n雾中出现灯光。",
+        };
+        project.Chapters.Add(secondScene);
+
+        var options = new AdvancedExportOptions
+        {
+            Format = AdvancedExportFormat.Fountain,
+            Scope = AdvancedExportScope.SelectedChapters,
+            ChapterIds = [secondScene.Id],
+            IncludeTitle = true,
+            IncludePremise = true,
+        };
+        var path = Path.Combine(directory, "selected.fountain");
+        var result = AdvancedExportService.ExportAsync(project, path, options).GetAwaiter().GetResult();
+        var fountain = File.ReadAllText(path);
+        Assert(result.ChapterCount == 1, "Fountain 选中范围的场次数不正确");
+        Assert(fountain.Contains("Title: 雾港来信", StringComparison.Ordinal)
+            && fountain.Contains("Credit: 一个关于未来来信的故事", StringComparison.Ordinal), "Fountain 标题页字段缺失");
+        Assert(fountain.Contains("EXT. 防波堤 - DAWN", StringComparison.Ordinal)
+            && !fountain.Contains("INT. 旧港邮局 - NIGHT", StringComparison.Ordinal), "Fountain 未遵守选中场次范围");
+
+        options.Format = AdvancedExportFormat.Markdown;
+        var markdownPath = Path.Combine(directory, "selected.md");
+        AdvancedExportService.ExportAsync(project, markdownPath, options).GetAwaiter().GetResult();
+        var markdown = File.ReadAllText(markdownPath);
+        Assert(markdown.Contains("## 故事梗概 / Logline", StringComparison.Ordinal)
+            && markdown.Contains("### 场 2", StringComparison.Ordinal), "剧本 Markdown 标题没有使用作品类型词汇");
+
+        var textPath = Path.Combine(directory, "selected.txt");
+        ProjectStorage.ExportPlainTextAsync(project, textPath).GetAwaiter().GetResult();
+        Assert(File.ReadAllText(textPath).Contains("场 2", StringComparison.Ordinal), "纯文本导出没有保留类型化场次标题");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
 Run("DeepSeek 地址补全", () =>
 {
     var uri = AiService.NormalizeChatEndpoint("https://api.deepseek.com/v1");
@@ -133,7 +230,8 @@ Run("AI Token 用量按日期和模型累计", () =>
 {
     var statistics = new AiUsageStatistics();
     var today = new DateOnly(2026, 8, 5);
-    var todayAtNoon = new DateTimeOffset(2026, 8, 5, 12, 0, 0, TimeSpan.FromHours(8));
+    var localNoon = today.ToDateTime(new TimeOnly(12, 0));
+    var todayAtNoon = new DateTimeOffset(localNoon, TimeZoneInfo.Local.GetUtcOffset(localNoon));
     AiUsageStatisticsService.Record(statistics, new AiTokenUsageReportedEventArgs
     {
         Provider = "DeepSeek",
@@ -1547,11 +1645,30 @@ Run("章节进入回收站后可按原位置恢复", () =>
     Assert(project.Chapters.Count == 2, "删除后章节数量不正确");
     Assert(project.DeletedChapters.Count == 1, "章节未进入回收站");
     Assert(!project.ReviewByChapter.ContainsKey(chapter.Id), "删除章节的审校结果未移除");
+    Assert(deleted.ReviewIssues.Count == 1 && deleted.ReviewIssues[0].Title == "测试问题",
+        "回收站没有保留章节的审校结果");
 
-    var restored = RecycleBinService.RestoreChapter(project, deleted.Id);
-    Assert(project.Chapters.Count == 3, "恢复后章节数量不正确");
-    Assert(project.Chapters[1].Id == restored.Id, "章节没有恢复到原位置");
-    Assert(restored.Content == chapter.Content, "恢复后的正文不一致");
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-tests", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var storage = new ProjectStorage(directory);
+        storage.SaveLibrary(LibraryDocument.FromProject(project));
+        var loadedProject = storage.LoadLibraryAsync().GetAwaiter().GetResult().ActiveProject;
+        var persistedEntry = loadedProject.DeletedChapters.Single();
+        Assert(persistedEntry.ReviewIssues.Single().Title == "测试问题",
+            "重新启动后没有保留回收站中的审校结果");
+
+        var restored = RecycleBinService.RestoreChapter(loadedProject, persistedEntry.Id);
+        Assert(loadedProject.Chapters.Count == 3, "恢复后章节数量不正确");
+        Assert(loadedProject.Chapters[1].Id == restored.Id, "章节没有恢复到原位置");
+        Assert(restored.Content == chapter.Content, "恢复后的正文不一致");
+        Assert(loadedProject.ReviewByChapter[restored.Id].Single().Title == "测试问题",
+            "恢复章节时没有恢复审校结果");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
 });
 
 Run("全书搜索替换覆盖标题正文和备注", () =>
@@ -4004,6 +4121,43 @@ Run("发布状态可往返并识别发布后修改", () =>
                && !json.Contains("token", StringComparison.OrdinalIgnoreCase)
                && !json.Contains("secret", StringComparison.OrdinalIgnoreCase),
             "发布状态文件不应包含密码、令牌或密钥字段");
+    }
+    finally
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
+});
+
+Run("发布平台浏览器账号只保存备注和绑定状态", () =>
+{
+    var directory = Path.Combine(Path.GetTempPath(), "inkstone-publishing-browser-account", Guid.NewGuid().ToString("N"));
+    try
+    {
+        var store = new PublishingBrowserAccountStore(directory);
+        store.SaveAsync(new PublishingBrowserAccount
+        {
+            ProviderId = PublishingPlatformIds.Fanqie,
+            AccountLabel = "主笔账号",
+            IsBound = true,
+        }).GetAwaiter().GetResult();
+
+        var loaded = store.LoadAsync(PublishingPlatformIds.Fanqie).GetAwaiter().GetResult();
+        var json = File.ReadAllText(store.FilePath);
+        Assert(loaded.IsBound
+               && loaded.AccountLabel == "主笔账号"
+               && loaded.BoundAt is not null,
+            "番茄浏览器账号备注与绑定状态未往返保存");
+        Assert(!json.Contains("password", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("cookie", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("token", StringComparison.OrdinalIgnoreCase)
+               && !json.Contains("secret", StringComparison.OrdinalIgnoreCase),
+            "浏览器账号状态文件不应保存登录凭据");
+
+        loaded.IsBound = false;
+        store.SaveAsync(loaded).GetAwaiter().GetResult();
+        var unbound = store.LoadAsync(PublishingPlatformIds.Fanqie).GetAwaiter().GetResult();
+        Assert(!unbound.IsBound && unbound.BoundAt is null,
+            "解除绑定后仍保留为已绑定状态");
     }
     finally
     {

@@ -72,8 +72,8 @@ public partial class DeviceSyncViewModel(
         try
         {
             await workspace.FlushForSynchronizationAsync();
-            var path = Path.Combine(
-                FileSystem.CacheDirectory,
+            var path = MobileCache.GetPath(
+                MobileCache.Transfers,
                 $"砚台-设备同步-{DateTime.Now:yyyyMMdd-HHmmss}.inksync.json");
             await syncService.ExportSnapshotAsync(path);
             await Share.Default.RequestAsync(new ShareFileRequest(
@@ -108,8 +108,8 @@ public partial class DeviceSyncViewModel(
             });
             if (picked is null) return;
 
-            var temporaryPath = Path.Combine(
-                FileSystem.CacheDirectory,
+            var temporaryPath = MobileCache.GetPath(
+                MobileCache.Transfers,
                 $"sync-import-{Guid.NewGuid():N}.json");
             await using (var source = await picked.OpenReadAsync())
             await using (var target = File.Create(temporaryPath))

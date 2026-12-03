@@ -44,7 +44,7 @@ public partial class UpdateWindow : Window
             ?? CheckIntervalCombo.Items.OfType<ComboBoxItem>().First(item => item.Tag?.ToString() == "12");
         if (_checkResult?.IsUpdateAvailable == true) ShowRelease(_checkResult);
         else if (string.IsNullOrWhiteSpace(_settings.FeedUrl))
-            SetStatus("尚未配置更新源。填写 HTTPS 清单地址后即可检查。", "AmberBrush", "#FFF7E8");
+            SetStatus("尚未配置更新源。填写 HTTPS 清单地址后即可检查。", "AmberBrush", "AmberSoftBrush");
     }
 
     public AppUpdateCheckResult? LatestResult => _checkResult;
@@ -79,7 +79,7 @@ public partial class UpdateWindow : Window
         {
             await SaveSettingsAsync(requireFeed: true);
             SetChecking(true);
-            SetStatus("正在连接更新源…", "AmberBrush", "#FFF7E8");
+            SetStatus("正在连接更新源…", "AmberBrush", "AmberSoftBrush");
             _operationCancellation?.Cancel();
             _operationCancellation?.Dispose();
             _operationCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(20));
@@ -120,7 +120,7 @@ public partial class UpdateWindow : Window
         _operationCancellation?.Dispose();
         _operationCancellation = new CancellationTokenSource();
         SetDownloadState(true);
-        SetStatus("正在下载安装包，完成后会自动校验…", "AmberBrush", "#FFF7E8");
+        SetStatus("正在下载安装包，完成后会自动校验…", "AmberBrush", "AmberSoftBrush");
         try
         {
             var progress = new Progress<UpdateDownloadProgress>(UpdateDownloadProgress);
@@ -135,7 +135,7 @@ public partial class UpdateWindow : Window
         }
         catch (OperationCanceledException)
         {
-            SetStatus("下载已取消。", "AmberBrush", "#FFF7E8");
+            SetStatus("下载已取消。", "AmberBrush", "AmberSoftBrush");
         }
         catch (Exception error)
         {

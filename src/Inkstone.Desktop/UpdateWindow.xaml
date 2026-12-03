@@ -7,11 +7,11 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="84" /><RowDefinition Height="*" /><RowDefinition Height="68" /></Grid.RowDefinitions>
 
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
             <Grid>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="应用更新" FontSize="20" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,5,0,0" Text="检查新版、查看更新日志并安全下载。" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                    <TextBlock Text="应用更新" FontFamily="{StaticResource SerifFontFamily}" FontSize="21" FontWeight="Bold" />
+                    <TextBlock Margin="0,4,0,0" Text="检查新版、查看更新日志并安全下载。" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
                 </StackPanel>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="11,7" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7">
                     <StackPanel Orientation="Horizontal">
@@ -24,7 +24,7 @@
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="20">
-                <Border Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                <Border Padding="16" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                     <StackPanel>
                         <Grid>
                             <StackPanel>
@@ -59,7 +59,7 @@
                     </Grid>
                 </Border>
 
-                <Border x:Name="ReleasePanel" Margin="0,14,0,0" Padding="17" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Visibility="Collapsed">
+                <Border x:Name="ReleasePanel" Margin="0,14,0,0" Padding="17" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13" Visibility="Collapsed">
                     <StackPanel>
                         <Grid>
                             <StackPanel>
@@ -78,26 +78,26 @@
                         <ScrollViewer Margin="0,9,0,0" MaxHeight="190" VerticalScrollBarVisibility="Auto">
                             <TextBlock x:Name="ReleaseNotesText" Foreground="{StaticResource InkSoftBrush}" FontSize="10" LineHeight="18" TextWrapping="Wrap" />
                         </ScrollViewer>
-                        <Border x:Name="UnsignedWarningBorder" Margin="0,14,0,0" Padding="11,9" Background="#FFF7E8" BorderBrush="#E8C985" BorderThickness="1" CornerRadius="6" Visibility="Collapsed">
+                        <Border x:Name="UnsignedWarningBorder" Margin="0,14,0,0" Padding="12,10" Background="{StaticResource AmberSoftBrush}" BorderBrush="{StaticResource AmberBorderBrush}" BorderThickness="1" CornerRadius="8" Visibility="Collapsed">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE7BA;" Foreground="{StaticResource AmberBrush}" FontSize="13" />
-                                <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="此版本的安装包未声明代码签名。下载后仍会校验 SHA-256，但 Windows 可能显示未知发布者。" Foreground="{StaticResource InkSoftBrush}" FontSize="9" LineHeight="15" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="此版本的安装包未声明代码签名。下载后仍会校验 SHA-256，但 Windows 可能显示未知发布者。" Foreground="{StaticResource InkSoftBrush}" FontSize="10" LineHeight="16" TextWrapping="Wrap" />
                             </Grid>
                         </Border>
                         <Grid x:Name="DownloadProgressPanel" Margin="0,14,0,0" Visibility="Collapsed">
                             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="DownloadProgressText" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                            <TextBlock x:Name="DownloadProgressText" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
                             <Button x:Name="CancelDownloadButton" Grid.Column="1" Margin="8,-8,0,-8" Width="64" Height="28" Style="{StaticResource SecondaryButton}" Content="取消" Click="CancelDownload_Click" />
-                            <ProgressBar x:Name="DownloadProgressBar" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Height="5" BorderThickness="0" Foreground="{StaticResource TealBrush}" Background="#E2E5E1" />
+                            <ProgressBar x:Name="DownloadProgressBar" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Height="5" BorderThickness="0" Foreground="{StaticResource TealBrush}" Background="{StaticResource LineBrush}" />
                         </Grid>
                     </StackPanel>
                 </Border>
             </StackPanel>
         </ScrollViewer>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,0">
+        <Border Grid.Row="2" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="0,1,0,0" Padding="20,0">
             <Grid>
                 <TextBlock x:Name="SecurityText" Text="下载完成后会再次验证 SHA-256" VerticalAlignment="Center" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

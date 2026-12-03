@@ -10,27 +10,29 @@
                 <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <Color x:Key="CanvasColor">#F1F3F1</Color>
-            <Color x:Key="PaperColor">#FFFFFF</Color>
-            <Color x:Key="PaperSoftColor">#F7F8F6</Color>
-            <Color x:Key="InkColor">#1C211E</Color>
-            <Color x:Key="InkSoftColor">#58605B</Color>
-            <Color x:Key="InkFaintColor">#87908A</Color>
-            <Color x:Key="LineColor">#DEE3DF</Color>
-            <Color x:Key="AccentColor">#C94F42</Color>
-            <Color x:Key="AccentSoftColor">#FFF1EF</Color>
-            <Color x:Key="TealColor">#20756B</Color>
-            <Color x:Key="TealSoftColor">#EAF5F2</Color>
-            <Color x:Key="WarmColor">#986718</Color>
-            <Color x:Key="WarmSoftColor">#FFF6E3</Color>
+            <Color x:Key="CanvasColor">#F2F4F3</Color>
+            <Color x:Key="PaperColor">#FCFDFC</Color>
+            <Color x:Key="PaperSoftColor">#EBF0EE</Color>
+            <Color x:Key="InkColor">#252E2C</Color>
+            <Color x:Key="InkSoftColor">#5A6763</Color>
+            <Color x:Key="InkFaintColor">#8A9591</Color>
+            <Color x:Key="LineColor">#D8DFDC</Color>
+            <Color x:Key="AccentColor">#B75E64</Color>
+            <Color x:Key="AccentSoftColor">#F5E8E9</Color>
+            <Color x:Key="TealColor">#3B6F65</Color>
+            <Color x:Key="TealSoftColor">#E3ECE9</Color>
+            <Color x:Key="BlueColor">#4E708C</Color>
+            <Color x:Key="BlueSoftColor">#E7EDF2</Color>
+            <Color x:Key="WarmColor">#94703D</Color>
+            <Color x:Key="WarmSoftColor">#F4EFE6</Color>
 
             <Style x:Key="CompactImageButtonStyle" TargetType="ImageButton">
-                <Setter Property="WidthRequest" Value="36" />
-                <Setter Property="HeightRequest" Value="36" />
-                <Setter Property="MinimumWidthRequest" Value="36" />
-                <Setter Property="MinimumHeightRequest" Value="36" />
-                <Setter Property="Padding" Value="8" />
-                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="WidthRequest" Value="40" />
+                <Setter Property="HeightRequest" Value="40" />
+                <Setter Property="MinimumWidthRequest" Value="40" />
+                <Setter Property="MinimumHeightRequest" Value="40" />
+                <Setter Property="Padding" Value="9" />
+                <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="BackgroundColor" Value="Transparent" />
                 <Setter Property="Aspect" Value="AspectFit" />
             </Style>
@@ -41,7 +43,7 @@
                 <Setter Property="MinimumWidthRequest" Value="42" />
                 <Setter Property="MinimumHeightRequest" Value="42" />
                 <Setter Property="Padding" Value="9" />
-                <Setter Property="CornerRadius" Value="7" />
+                <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="BackgroundColor" Value="{StaticResource PaperSoftColor}" />
                 <Setter Property="BorderColor" Value="{StaticResource LineColor}" />
                 <Setter Property="BorderWidth" Value="1" />
@@ -49,42 +51,56 @@
             </Style>
 
             <Style x:Key="FloatingNavButtonStyle" TargetType="Button">
-                <Setter Property="HeightRequest" Value="50" />
-                <Setter Property="MinimumHeightRequest" Value="50" />
-                <Setter Property="Padding" Value="0" />
-                <Setter Property="CornerRadius" Value="25" />
+                <Setter Property="HeightRequest" Value="54" />
+                <Setter Property="MinimumHeightRequest" Value="54" />
+                <Setter Property="Padding" Value="10,0" />
+                <Setter Property="CornerRadius" Value="18" />
                 <Setter Property="BackgroundColor" Value="Transparent" />
                 <Setter Property="TextColor" Value="{StaticResource InkFaintColor}" />
-                <Setter Property="FontSize" Value="10" />
-                <Setter Property="ContentLayout" Value="Left,3" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="ContentLayout" Value="Left,5" />
+            </Style>
+
+            <Style x:Key="EditorActionButtonStyle" TargetType="ImageButton" BasedOn="{StaticResource CompactImageButtonStyle}">
+                <Setter Property="WidthRequest" Value="42" />
+                <Setter Property="HeightRequest" Value="42" />
+                <Setter Property="MinimumWidthRequest" Value="42" />
+                <Setter Property="MinimumHeightRequest" Value="42" />
+                <Setter Property="Padding" Value="10" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="BackgroundColor" Value="{StaticResource PaperSoftColor}" />
             </Style>
 
             <Style x:Key="ProjectTitleEntryStyle" TargetType="Entry">
-                <Setter Property="HeightRequest" Value="40" />
+                <Setter Property="HeightRequest" Value="44" />
                 <Setter Property="BackgroundColor" Value="Transparent" />
                 <Setter Property="TextColor" Value="{StaticResource InkColor}" />
                 <Setter Property="PlaceholderColor" Value="{StaticResource InkFaintColor}" />
-                <Setter Property="FontSize" Value="20" />
-                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
+                <Setter Property="FontSize" Value="17" />
+                <Setter Property="VerticalTextAlignment" Value="Center" />
                 <Setter Property="ClearButtonVisibility" Value="WhileEditing" />
             </Style>
 
-            <Style x:Key="PremiseEntryStyle" TargetType="Entry">
-                <Setter Property="HeightRequest" Value="34" />
+            <Style x:Key="PremiseEditorStyle" TargetType="Editor">
+                <Setter Property="MinimumHeightRequest" Value="68" />
+                <Setter Property="MaximumHeightRequest" Value="110" />
                 <Setter Property="BackgroundColor" Value="Transparent" />
                 <Setter Property="TextColor" Value="{StaticResource InkSoftColor}" />
                 <Setter Property="PlaceholderColor" Value="{StaticResource InkFaintColor}" />
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="ClearButtonVisibility" Value="WhileEditing" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
+                <Setter Property="FontSize" Value="13" />
             </Style>
 
             <Style x:Key="ChapterTitleEntryStyle" TargetType="Entry">
-                <Setter Property="HeightRequest" Value="40" />
+                <Setter Property="HeightRequest" Value="46" />
                 <Setter Property="BackgroundColor" Value="Transparent" />
                 <Setter Property="TextColor" Value="{StaticResource InkColor}" />
                 <Setter Property="PlaceholderColor" Value="{StaticResource InkFaintColor}" />
-                <Setter Property="FontSize" Value="18" />
-                <Setter Property="FontAttributes" Value="Bold" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
+                <Setter Property="FontSize" Value="17" />
+                <Setter Property="VerticalTextAlignment" Value="Center" />
                 <Setter Property="ClearButtonVisibility" Value="WhileEditing" />
             </Style>
 
@@ -93,6 +109,7 @@
                 <Setter Property="BackgroundColor" Value="{StaticResource PaperSoftColor}" />
                 <Setter Property="TextColor" Value="{StaticResource InkSoftColor}" />
                 <Setter Property="PlaceholderColor" Value="{StaticResource InkFaintColor}" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
                 <Setter Property="FontSize" Value="11" />
                 <Setter Property="ClearButtonVisibility" Value="WhileEditing" />
             </Style>
@@ -102,15 +119,17 @@
                 <Setter Property="BackgroundColor" Value="{StaticResource PaperSoftColor}" />
                 <Setter Property="TextColor" Value="{StaticResource InkSoftColor}" />
                 <Setter Property="TitleColor" Value="{StaticResource InkFaintColor}" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
                 <Setter Property="FontSize" Value="12" />
             </Style>
 
             <Style x:Key="SaveButtonStyle" TargetType="Button">
                 <Setter Property="HeightRequest" Value="40" />
                 <Setter Property="Padding" Value="18,0" />
-                <Setter Property="CornerRadius" Value="7" />
+                <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="BackgroundColor" Value="{StaticResource InkColor}" />
                 <Setter Property="TextColor" Value="White" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
                 <Setter Property="FontSize" Value="12" />
                 <Setter Property="FontAttributes" Value="Bold" />
             </Style>
@@ -120,6 +139,7 @@
                 <Setter Property="BackgroundColor" Value="{StaticResource PaperSoftColor}" />
                 <Setter Property="TextColor" Value="{StaticResource InkColor}" />
                 <Setter Property="PlaceholderColor" Value="{StaticResource InkFaintColor}" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
                 <Setter Property="FontSize" Value="13" />
                 <Setter Property="ClearButtonVisibility" Value="WhileEditing" />
             </Style>
@@ -129,6 +149,7 @@
                 <Setter Property="BackgroundColor" Value="{StaticResource PaperSoftColor}" />
                 <Setter Property="TextColor" Value="{StaticResource InkColor}" />
                 <Setter Property="TitleColor" Value="{StaticResource InkFaintColor}" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
                 <Setter Property="FontSize" Value="13" />
             </Style>
 
@@ -136,11 +157,12 @@
                 <Setter Property="HeightRequest" Value="42" />
                 <Setter Property="MinimumHeightRequest" Value="42" />
                 <Setter Property="Padding" Value="14,0" />
-                <Setter Property="CornerRadius" Value="7" />
+                <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="BackgroundColor" Value="{StaticResource PaperSoftColor}" />
                 <Setter Property="BorderColor" Value="{StaticResource LineColor}" />
                 <Setter Property="BorderWidth" Value="1" />
                 <Setter Property="TextColor" Value="{StaticResource InkSoftColor}" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
                 <Setter Property="FontSize" Value="12" />
             </Style>
 
@@ -148,9 +170,10 @@
                 <Setter Property="HeightRequest" Value="42" />
                 <Setter Property="MinimumHeightRequest" Value="42" />
                 <Setter Property="Padding" Value="16,0" />
-                <Setter Property="CornerRadius" Value="7" />
+                <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="BackgroundColor" Value="{StaticResource TealColor}" />
                 <Setter Property="TextColor" Value="White" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
                 <Setter Property="FontSize" Value="12" />
                 <Setter Property="FontAttributes" Value="Bold" />
             </Style>
@@ -159,9 +182,10 @@
                 <Setter Property="HeightRequest" Value="38" />
                 <Setter Property="MinimumHeightRequest" Value="38" />
                 <Setter Property="Padding" Value="10,0" />
-                <Setter Property="CornerRadius" Value="4" />
+                <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="BackgroundColor" Value="Transparent" />
                 <Setter Property="TextColor" Value="{StaticResource TealColor}" />
+                <Setter Property="FontFamily" Value="NotoSansSC" />
                 <Setter Property="FontSize" Value="11" />
             </Style>
         </ResourceDictionary>

@@ -1,29 +1,172 @@
 <Window x:Class="Inkstone.Desktop.NewProjectWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="新建小说" Width="460" Height="390" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="White">
-    <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="76" /><RowDefinition Height="*" /><RowDefinition Height="64" /></Grid.RowDefinitions>
-        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,0">
-            <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="新建小说" FontSize="18" FontWeight="SemiBold" />
-                <TextBlock Margin="0,4,0,0" Text="创建一部独立管理章节、大纲和审校记录的作品" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
-            </StackPanel>
-        </Border>
-        <StackPanel Grid.Row="1" Margin="20,18">
-            <TextBlock Text="小说名称" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-            <TextBox x:Name="TitleBox" Margin="0,7,0,14" Style="{StaticResource FieldTextBox}" MaxLength="60" />
-            <TextBlock Text="故事核心（可稍后填写）" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-            <TextBox x:Name="PremiseBox" Margin="0,7,0,0" Height="92" Style="{StaticResource FieldTextBox}" MaxLength="300"
-                     AcceptsReturn="True" TextWrapping="Wrap" />
-            <TextBlock x:Name="ValidationText" Margin="0,10,0,0" Foreground="{StaticResource AccentBrush}" FontSize="10" />
-        </StackPanel>
-        <Border Grid.Row="2" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Button Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" />
-                <Button Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="创建小说" IsDefault="True" Click="Create_Click" />
-            </StackPanel>
-        </Border>
-    </Grid>
+        Title="新建作品" Width="820" Height="660" MinWidth="700" MinHeight="600" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" WindowStyle="None" Background="{StaticResource CanvasBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <Style x:Key="WorkTypeChoiceStyle" TargetType="RadioButton">
+            <Setter Property="Height" Value="64" />
+            <Setter Property="Margin" Value="0,0,0,5" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="ChoiceFrame" Padding="{TemplateBinding Padding}" Background="{StaticResource ElevatedCardBrush}"
+                                BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="10">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChoiceFrame" Property="Background" Value="#FAF6EE" />
+                                <Setter TargetName="ChoiceFrame" Property="BorderBrush" Value="{StaticResource LineStrongBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="ChoiceFrame" Property="Background" Value="{StaticResource TealSoftBrush}" />
+                                <Setter TargetName="ChoiceFrame" Property="BorderBrush" Value="{StaticResource TealBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.48" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="WorkTypeChoiceContent">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <Border Width="32" Height="32" CornerRadius="8" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
+                    <TextBlock FontFamily="Segoe Fluent Icons" FontSize="14" Foreground="{StaticResource TealBrush}"
+                               Text="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Uid}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Content}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=ToolTip}" Margin="0,2,0,0"
+                               Foreground="{StaticResource InkFaintBrush}" FontSize="9.5" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock x:Name="SelectedMark" Grid.Column="2" Text="&#xE73E;" FontFamily="Segoe Fluent Icons" FontSize="12"
+                           Foreground="{StaticResource TealBrush}" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=IsChecked}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <!-- Windows draws the rounded outer edge; omit the client-area top stroke to avoid a doubled hairline. -->
+    <Border x:Name="DialogFrame" Background="{StaticResource WorkspaceVeilBrush}" BorderBrush="{StaticResource LineStrongBrush}" BorderThickness="1,0,1,1">
+        <Grid ClipToBounds="True">
+            <Grid.RowDefinitions><RowDefinition Height="80" /><RowDefinition Height="*" /><RowDefinition Height="70" /></Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
+                <Grid MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="46" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="38" /></Grid.ColumnDefinitions>
+                    <Border Width="36" Height="36" CornerRadius="9" Background="{StaticResource PrimaryActionBrush}" VerticalAlignment="Center" HorizontalAlignment="Left">
+                        <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE710;" FontSize="15" Foreground="#FAF7F2" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="新建作品" FontFamily="{StaticResource SerifFontFamily}" FontSize="20" FontWeight="Bold" />
+                        <TextBlock Margin="0,3,0,0" Text="先选创作类型，砚台会为你准备合适的写作结构。" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
+                    </StackPanel>
+                    <Border Grid.Column="2" Padding="10,5" Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1" CornerRadius="7" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal"><Ellipse Width="6" Height="6" Fill="{StaticResource TealBrush}" VerticalAlignment="Center" /><TextBlock Margin="6,0,0,0" Text="本地项目" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TealBrush}" /></StackPanel>
+                    </Border>
+                    <Button Grid.Column="3" Margin="8,0,0,0" Width="30" Height="30" Style="{StaticResource IconButton}" ToolTip="关闭窗口" IsCancel="True">
+                        <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8BB;" FontSize="11" />
+                    </Button>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1" Margin="22,16,22,14">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="232" /><ColumnDefinition Width="18" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border x:Name="WorkTypeCard" Grid.Column="0" Padding="10" Background="{StaticResource SidebarSurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="12">
+                    <DockPanel LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Top" Margin="5,3,5,10">
+                            <TextBlock FontSize="11.5" FontWeight="SemiBold"><Run Text="1  " Foreground="{StaticResource TealBrush}" /><Run Text="选择创作类型" /></TextBlock>
+                            <TextBlock Margin="0,3,0,0" Text="结构和工具会随选择一起调整" Foreground="{StaticResource InkFaintBrush}" FontSize="9.5" />
+                        </StackPanel>
+                        <StackPanel>
+                            <RadioButton x:Name="NovelTypeChoice" GroupName="WorkType" Tag="Novel" Uid="&#xE8A5;" Content="长篇 / 连载小说" ToolTip="分卷、章节" Style="{StaticResource WorkTypeChoiceStyle}" ContentTemplate="{StaticResource WorkTypeChoiceContent}" IsChecked="True" />
+                            <RadioButton x:Name="ScreenplayTypeChoice" GroupName="WorkType" Tag="Screenplay" Uid="&#xE714;" Content="影视 / 短剧剧本" ToolTip="分幕、场次" Style="{StaticResource WorkTypeChoiceStyle}" ContentTemplate="{StaticResource WorkTypeChoiceContent}" />
+                            <RadioButton x:Name="StagePlayTypeChoice" GroupName="WorkType" Tag="StagePlay" Uid="&#xE8D2;" Content="舞台剧 / 广播剧" ToolTip="幕、场与对白" Style="{StaticResource WorkTypeChoiceStyle}" ContentTemplate="{StaticResource WorkTypeChoiceContent}" />
+                            <RadioButton x:Name="ShortStoryTypeChoice" GroupName="WorkType" Tag="ShortStory" Uid="&#xE8A5;" Content="短篇小说" ToolTip="轻量篇章结构" Style="{StaticResource WorkTypeChoiceStyle}" ContentTemplate="{StaticResource WorkTypeChoiceContent}" />
+                            <RadioButton x:Name="EssayTypeChoice" GroupName="WorkType" Tag="Essay" Uid="&#xE8A5;" Content="非虚构 / 文章" ToolTip="文章与观点" Style="{StaticResource WorkTypeChoiceStyle}" ContentTemplate="{StaticResource WorkTypeChoiceContent}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Column="2" Padding="20,18" Background="{StaticResource ElevatedCardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="12">
+                    <Grid>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,1,0,0">
+                                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TealBrush}"><Run Text="2  " /><Run Text="基本信息" /></TextBlock>
+                                <TextBlock x:Name="DialogHeadingText" Margin="0,5,0,0" Text="长篇 / 连载小说" FontFamily="{StaticResource SerifFontFamily}" FontSize="20" FontWeight="Bold" />
+                                <TextBlock x:Name="DialogDescriptionText" Margin="0,4,0,0" Text="适合长篇和持续连载创作。" Foreground="{StaticResource InkSoftBrush}" FontSize="11" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Border Grid.Column="1" Margin="10,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Top" Padding="10,5" Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1" CornerRadius="7">
+                                <TextBlock x:Name="StructureBadgeText" Text="分卷 · 章节" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
+                            </Border>
+                        </Grid>
+                        <Border Grid.Row="1" Margin="0,14,0,14" Padding="12,10" Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1" CornerRadius="9">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="20" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE946;" Foreground="{StaticResource TealBrush}" FontSize="12.5" VerticalAlignment="Top" Margin="0,1,0,0" />
+                                <TextBlock x:Name="StructureSummaryText" Grid.Column="1" Text="创建后会自动生成卷和章节，适合长篇与连载创作。"
+                                           Foreground="{StaticResource InkSoftBrush}" FontSize="10.5" LineHeight="17" TextWrapping="Wrap" />
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Row="2">
+                            <TextBlock x:Name="TitleLabel" Text="小说名称" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                            <Grid Margin="0,6,0,14">
+                                <TextBox x:Name="TitleBox" Height="42" Padding="12,8,58,8" Style="{StaticResource FieldTextBox}" MaxLength="60" FontSize="13" TextChanged="TitleBox_TextChanged" />
+                                <TextBlock x:Name="TitlePlaceholderText" Margin="13,0,0,0" Text="例：雾港来信" Foreground="{StaticResource InkFaintBrush}" FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False" />
+                                <TextBlock x:Name="TitleCounterText" Margin="0,0,12,0" Text="0 / 60" Foreground="{StaticResource InkFaintBrush}" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Right" IsHitTestVisible="False" />
+                            </Grid>
+                            <Grid>
+                                <TextBlock x:Name="PremiseLabel" Text="故事核心（可选）" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                                <TextBlock x:Name="PremiseTipText" HorizontalAlignment="Right" Text="稍后也可以补充" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                            </Grid>
+                            <Grid Margin="0,6,0,0" Height="96">
+                                <TextBox x:Name="PremiseBox" Padding="12,9" Style="{StaticResource FieldTextBox}" MaxLength="300"
+                                         AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" FontSize="11.5" TextChanged="PremiseBox_TextChanged" />
+                                <TextBlock x:Name="PremisePlaceholderText" Margin="13,10,10,0" Text="用几句话记下这部作品的核心想法……"
+                                           Foreground="{StaticResource InkFaintBrush}" FontSize="11" VerticalAlignment="Top" IsHitTestVisible="False" />
+                            </Grid>
+                        </StackPanel>
+                        <Border Grid.Row="3" Margin="0,12,0,0" Padding="12,9" Background="{StaticResource SidebarSurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="9" VerticalAlignment="Bottom">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="20" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE946;" Foreground="{StaticResource TealBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="之后可继续补充作者、题材、简介和创作资料。" Foreground="{StaticResource InkFaintBrush}" FontSize="10" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Border Grid.Row="2" Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="24,0">
+                <Grid>
+                    <TextBlock x:Name="ValidationText" VerticalAlignment="Center" Foreground="{StaticResource AccentBrush}" FontSize="11" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Button Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" MinWidth="82" />
+                        <Button x:Name="CreateButton" Margin="9,0,0,0" Style="{StaticResource PrimaryButton}" Content="创建作品" IsDefault="True" IsEnabled="False" MinWidth="112" Click="Create_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
 </Window>

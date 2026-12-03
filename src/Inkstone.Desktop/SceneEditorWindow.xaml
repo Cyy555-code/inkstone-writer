@@ -5,10 +5,10 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="82" /><RowDefinition Height="*" /><RowDefinition Height="68" /></Grid.RowDefinitions>
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
             <StackPanel VerticalAlignment="Center">
-                <TextBlock x:Name="SceneWindowTitleText" Text="新建场景" FontSize="20" FontWeight="SemiBold" />
-                <TextBlock Margin="0,5,0,0" Text="把一章拆成可移动、可追踪的叙事单元。" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                <TextBlock x:Name="SceneWindowTitleText" Text="新建场景" FontFamily="{StaticResource SerifFontFamily}" FontSize="21" FontWeight="Bold" />
+                <TextBlock Margin="0,4,0,0" Text="把一章拆成可移动、可追踪的叙事单元。" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
             </StackPanel>
         </Border>
 
@@ -65,7 +65,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
+        <Border Grid.Row="2" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="0,1,0,0" Padding="22,0">
             <Grid>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="DeleteSceneButton" Width="92" Style="{StaticResource SecondaryButton}" Content="删除场景" Foreground="{StaticResource AccentBrush}" Visibility="Collapsed" Click="Delete_Click" />

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Inkstone.Core.Models;
 using Inkstone.Core.Services;
+using Inkstone.Mobile.Services;
 using Microsoft.Maui.ApplicationModel.DataTransfer;
 using Microsoft.Maui.Storage;
 
@@ -12,19 +13,9 @@ namespace Inkstone.Mobile.ViewModels;
 public partial class AdvancedExportViewModel(WorkspaceViewModel workspace) : ObservableObject
 {
     public ObservableCollection<ExportSelectionItem> SelectionItems { get; } = [];
-    public IReadOnlyList<ExportFormatChoice> FormatChoices { get; } =
-    [
-        new(AdvancedExportFormat.Markdown, "Markdown 文稿", ".md"),
-        new(AdvancedExportFormat.Docx, "Word 文档", ".docx"),
-        new(AdvancedExportFormat.Epub, "EPUB 电子书", ".epub"),
-    ];
-    public IReadOnlyList<ExportScopeChoice> ScopeChoices { get; } =
-    [
-        new(AdvancedExportScope.EntireBook, "整本小说"),
-        new(AdvancedExportScope.SelectedVolumes, "指定分卷"),
-        new(AdvancedExportScope.SelectedChapters, "指定章节"),
-    ];
 
+    [ObservableProperty] private IReadOnlyList<ExportFormatChoice> formatChoices = [];
+    [ObservableProperty] private IReadOnlyList<ExportScopeChoice> scopeChoices = [];
     [ObservableProperty] private ExportFormatChoice? selectedFormat;
     [ObservableProperty] private ExportScopeChoice? selectedScope;
     [ObservableProperty] private bool includeTitle = true;
@@ -33,6 +24,7 @@ public partial class AdvancedExportViewModel(WorkspaceViewModel workspace) : Obs
     [ObservableProperty] private bool includeOutline;
     [ObservableProperty] private bool includeCreativePlan;
     [ObservableProperty] private bool includeEmptyChapters;
+    [ObservableProperty] private bool areOutlineOptionsVisible = true;
     [ObservableProperty] private bool isSelectionVisible;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool canExport = true;
@@ -42,17 +34,46 @@ public partial class AdvancedExportViewModel(WorkspaceViewModel workspace) : Obs
     [ObservableProperty] private string projectTitle = "当前作品";
     [ObservableProperty] private string selectionTitle = "稿件预览";
     [ObservableProperty] private string selectionSummary = "";
+    [ObservableProperty] private string premiseLabel = "故事核心";
+    [ObservableProperty] private string chapterNotesLabel = "章节意图";
+    [ObservableProperty] private string outlineLabel = "章节细纲";
+    [ObservableProperty] private string emptyUnitsLabel = "包含空白章节";
+    [ObservableProperty] private string unitCountLabel = "章";
 
     partial void OnSelectedScopeChanged(ExportScopeChoice? value) => RefreshSelection();
+    partial void OnSelectedFormatChanged(ExportFormatChoice? value) =>
+        AreOutlineOptionsVisible = value?.Value != AdvancedExportFormat.Fountain;
     partial void OnIncludeEmptyChaptersChanged(bool value) => UpdateSelectionSummary();
     partial void OnIsBusyChanged(bool value) => CanExport = !value;
 
     public async Task InitializeAsync()
     {
         await workspace.InitializeAsync();
-        SelectedFormat ??= FormatChoices[0];
-        SelectedScope ??= ScopeChoices[0];
-        ProjectTitle = ActiveProject().Title;
+        var project = ActiveProject();
+        var descriptor = WorkTypeCatalog.Get(project.WorkType);
+        PremiseLabel = descriptor.PremiseLabel;
+        ChapterNotesLabel = WorkTypeCatalog.UnitIntentLabel(project.WorkType);
+        OutlineLabel = WorkTypeCatalog.UnitOutlineLabel(project.WorkType);
+        EmptyUnitsLabel = $"包含空白{descriptor.UnitLabelPlural}";
+        UnitCountLabel = WorkTypeCatalog.UnitCountLabel(project.WorkType);
+        var formats = new List<ExportFormatChoice>
+        {
+            new(AdvancedExportFormat.Markdown, "Markdown 文稿", ".md"),
+            new(AdvancedExportFormat.Docx, "Word 文档", ".docx"),
+            new(AdvancedExportFormat.Epub, "EPUB 电子书", ".epub"),
+        };
+        if (WorkTypeCatalog.IsScriptLike(project.WorkType))
+            formats.Add(new ExportFormatChoice(AdvancedExportFormat.Fountain, "Fountain 剧本", ".fountain"));
+        FormatChoices = formats;
+        ScopeChoices =
+        [
+            new(AdvancedExportScope.EntireBook, WorkTypeCatalog.WholeWorkLabel(project.WorkType)),
+            new(AdvancedExportScope.SelectedVolumes, $"指定{descriptor.ContainerLabel}"),
+            new(AdvancedExportScope.SelectedChapters, $"指定{descriptor.UnitLabelPlural}"),
+        ];
+        SelectedFormat = FormatChoices.FirstOrDefault(choice => choice.Value == SelectedFormat?.Value) ?? FormatChoices[0];
+        SelectedScope = ScopeChoices.FirstOrDefault(choice => choice.Value == SelectedScope?.Value) ?? ScopeChoices[0];
+        ProjectTitle = project.Title;
         RefreshSelection();
     }
 
@@ -80,14 +101,14 @@ public partial class AdvancedExportViewModel(WorkspaceViewModel workspace) : Obs
         SetStatus("正在生成导出文件…", false);
         try
         {
-            var path = Path.Combine(
-                FileSystem.CacheDirectory,
+            var path = MobileCache.GetPath(
+                MobileCache.Transfers,
                 $"{SafeFileName(project.Title)}-{DateTime.Now:yyyyMMdd-HHmmss}{SelectedFormat.Extension}");
             var result = await AdvancedExportService.ExportAsync(project, path, options);
             await Share.Default.RequestAsync(new ShareFileRequest(
                 $"分享 {SelectedFormat.Label}",
                 new ShareFile(path)));
-            SetStatus($"已生成 {result.ChapterCount} 章 · {result.WordCount:N0} 字，请选择保存或分享位置。", false);
+            SetStatus($"已生成 {result.ChapterCount} {UnitCountLabel} · {result.WordCount:N0} 字，请选择保存或分享位置。", false);
         }
         catch (Exception error)
         {
@@ -107,16 +128,16 @@ public partial class AdvancedExportViewModel(WorkspaceViewModel workspace) : Obs
         IsSelectionVisible = SelectedScope.Value != AdvancedExportScope.EntireBook;
         if (SelectedScope.Value == AdvancedExportScope.SelectedVolumes)
         {
-            SelectionTitle = "选择分卷";
+            SelectionTitle = WorkTypeCatalog.ContainerSelectionLabel(project.WorkType);
             foreach (var volume in project.Volumes)
             {
                 var count = project.Chapters.Count(chapter => chapter.VolumeId == volume.Id);
-                SelectionItems.Add(new ExportSelectionItem(volume.Id, volume.Title, $"{count} 章", UpdateSelectionSummary));
+                SelectionItems.Add(new ExportSelectionItem(volume.Id, volume.Title, $"{count} {UnitCountLabel}", UpdateSelectionSummary));
             }
         }
         else if (SelectedScope.Value == AdvancedExportScope.SelectedChapters)
         {
-            SelectionTitle = "选择章节";
+            SelectionTitle = WorkTypeCatalog.UnitSelectionLabel(project.WorkType);
             foreach (var chapter in project.Chapters)
             {
                 var volume = project.Volumes.FirstOrDefault(item => item.Id == chapter.VolumeId)?.Title ?? "未分卷";
@@ -139,7 +160,7 @@ public partial class AdvancedExportViewModel(WorkspaceViewModel workspace) : Obs
         if (workspace.ActiveProject is null || SelectedScope is null) return;
         var options = BuildOptions();
         var chapters = AdvancedExportService.SelectChapters(ActiveProject(), options);
-        SelectionSummary = $"{chapters.Count} 章 · {chapters.Sum(chapter => ProofreadingService.CountWords(chapter.Content)):N0} 字";
+        SelectionSummary = $"{chapters.Count} {UnitCountLabel} · {chapters.Sum(chapter => ProofreadingService.CountWords(chapter.Content)):N0} 字";
     }
 
     private AdvancedExportOptions BuildOptions() => new()

@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 
+using Inkstone.Mobile.Services;
 using Inkstone.Mobile.ViewModels;
 
 namespace Inkstone.Mobile;
@@ -12,6 +13,7 @@ public partial class App : Application
 	public App(IServiceProvider services)
 	{
 		InitializeComponent();
+		MobileCache.CleanupStaleFiles();
 		_workspace = services.GetRequiredService<WorkspaceViewModel>();
 		_shell = services.GetRequiredService<AppShell>();
 	}

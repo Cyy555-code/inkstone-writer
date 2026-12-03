@@ -7,22 +7,22 @@
 准备两个可公开访问的 HTTPS 地址：
 
 - 更新清单地址：`https://github.com/Cyy555-code/Inkstone/releases/latest/download/update-manifest.json`
-- 安装包地址，例如 `https://github.com/Cyy555-code/Inkstone/releases/download/v1.10.0/Inkstone-Setup-1.10.0-win-x64.exe`
+- 安装包地址，例如 `https://github.com/Cyy555-code/Inkstone/releases/download/v1.11.0/Inkstone-Setup-1.11.0-win-x64.exe`
 
 构建时传入实际地址：
 
 ```powershell
 .\build-installer.ps1 `
-    -Version 1.10.0 `
+    -Version 1.11.0 `
     -UpdateFeedUrl 'https://github.com/Cyy555-code/Inkstone/releases/latest/download/update-manifest.json' `
-    -InstallerDownloadUrl 'https://github.com/Cyy555-code/Inkstone/releases/download/v1.10.0/Inkstone-Setup-1.10.0-win-x64.exe' `
-    -ReleaseNotesFile '.\docs\RELEASE_NOTES_1.10.0.md'
+    -InstallerDownloadUrl 'https://github.com/Cyy555-code/Inkstone/releases/download/v1.11.0/Inkstone-Setup-1.11.0-win-x64.exe' `
+    -ReleaseNotesFile '.\docs\RELEASE_NOTES_1.11.0.md'
 ```
 
 脚本会生成：
 
-- `dist\installer\Inkstone-Setup-1.10.0-win-x64.exe`
-- `dist\portable\Inkstone-1.10.0-win-x64-portable.zip`
+- `dist\installer\Inkstone-Setup-1.11.0-win-x64.exe`
+- `dist\portable\Inkstone-1.11.0-win-x64-portable.zip`
 - `dist\update\update-manifest.json`
 
 先上传安装包，再上传更新清单。清单中的 `installerSizeBytes` 和 `sha256` 由脚本从最终安装包计算，不要手工猜测。使用代码签名证书构建时，`isInstallerSigned` 会自动设为 `true`。
@@ -37,10 +37,10 @@
 
 ```json
 {
-  "version": "1.10.0",
-  "releaseDate": "2026-08-09T08:00:00Z",
+  "version": "1.11.0",
+  "releaseDate": "2026-12-03T08:00:00Z",
   "releaseNotes": "更新日志正文",
-  "installerUrl": "https://github.com/Cyy555-code/Inkstone/releases/download/v1.10.0/Inkstone-Setup-1.10.0-win-x64.exe",
+  "installerUrl": "https://github.com/Cyy555-code/Inkstone/releases/download/v1.11.0/Inkstone-Setup-1.11.0-win-x64.exe",
   "sha256": "64 位十六进制 SHA-256",
   "installerSizeBytes": 52000000,
   "minimumSupportedVersion": "1.4.0",

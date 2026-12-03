@@ -24,7 +24,7 @@
                     <Label Text="AI 任务中心" FontSize="18" FontAttributes="Bold" TextColor="{StaticResource InkColor}" HorizontalTextAlignment="Center" />
                     <Label Text="{Binding TaskSummary}" FontSize="9" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
-                <Image Grid.Column="2" Source="icon_sparkle.svg" WidthRequest="22" HeightRequest="22" HorizontalOptions="Center" VerticalOptions="Center" />
+                <Image Grid.Column="2" Source="icon_sparkle_blue.svg" WidthRequest="22" HeightRequest="22" HorizontalOptions="Center" VerticalOptions="Center" />
             </Grid>
         </Border>
 
@@ -50,7 +50,7 @@
         <CollectionView Grid.Row="3" Margin="16,10,16,18" ItemsSource="{Binding Tasks}" SelectionMode="None">
             <CollectionView.EmptyView>
                 <VerticalStackLayout Padding="20,72" Spacing="8">
-                    <Image Source="icon_sparkle.svg" WidthRequest="30" HeightRequest="30" HorizontalOptions="Center" Opacity="0.55" />
+                    <Image Source="icon_sparkle_blue.svg" WidthRequest="30" HeightRequest="30" HorizontalOptions="Center" Opacity="0.7" />
                     <Label Text="暂无 AI 任务" FontSize="13" TextColor="{StaticResource InkFaintColor}" HorizontalTextAlignment="Center" />
                 </VerticalStackLayout>
             </CollectionView.EmptyView>

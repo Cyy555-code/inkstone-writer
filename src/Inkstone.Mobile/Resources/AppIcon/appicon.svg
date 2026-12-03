@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="28" y="28" width="968" height="968" rx="212" fill="#202321"/>
+  <rect x="28" y="28" width="968" height="968" rx="212" fill="#263D38"/>
   <rect x="62" y="62" width="900" height="900" rx="180" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="18"/>
-  <path d="M176 386 C300 348 410 370 486 450 L486 794 C406 714 304 686 198 714 Z" fill="#F7F7F2"/>
-  <path d="M538 450 C614 370 724 348 848 386 L826 714 C720 686 618 714 538 794 Z" fill="#F7F7F2"/>
-  <path d="M486 450 L512 474 L538 450 L538 794 L512 824 L486 794 Z" fill="#D9DEDA"/>
-  <path d="M512 176 C512 176 434 282 434 340 C434 392 468 426 512 426 C556 426 590 392 590 340 C590 282 512 176 512 176 Z" fill="#3FA094"/>
-  <path d="M474 339 C474 308 492 278 512 250" fill="none" stroke="#BCE4DE" stroke-width="18" stroke-linecap="round"/>
-  <rect x="704" y="698" width="128" height="128" rx="18" fill="#D6503F"/>
-  <path d="M735 744 H801 M735 780 H782" fill="none" stroke="#FFF0ED" stroke-width="16" stroke-linecap="round"/>
+  <path d="M176 386 C300 348 410 370 486 450 L486 794 C406 714 304 686 198 714 Z" fill="#F7F9F8"/>
+  <path d="M538 450 C614 370 724 348 848 386 L826 714 C720 686 618 714 538 794 Z" fill="#F7F9F8"/>
+  <path d="M486 450 L512 474 L538 450 L538 794 L512 824 L486 794 Z" fill="#D9E1DE"/>
+  <path d="M512 176 C512 176 434 282 434 340 C434 392 468 426 512 426 C556 426 590 392 590 340 C590 282 512 176 512 176 Z" fill="#5B9387"/>
+  <path d="M474 339 C474 308 492 278 512 250" fill="none" stroke="#C9E0DA" stroke-width="18" stroke-linecap="round"/>
+  <rect x="704" y="698" width="128" height="128" rx="18" fill="#B75E64"/>
+  <path d="M735 744 H801 M735 780 H782" fill="none" stroke="#F9EBEC" stroke-width="16" stroke-linecap="round"/>
 </svg>

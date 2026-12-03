@@ -5,17 +5,20 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using Microsoft.Web.WebView2.Core;
 using Inkstone.Core.Models;
 using Inkstone.Core.Services;
 
 namespace Inkstone.Desktop;
 
-public partial class PublishingCenterWindow : Window
+public partial class PublishingCenterView : UserControl
 {
     private const double MappingEditorExpandedHeight = 150;
     private readonly ProjectDocument _project;
     private readonly PublishingStateStore _stateStore;
     private readonly PublishingPlatformSettingsStore _platformSettingsStore;
+    private readonly PublishingBrowserAccountStore _browserAccountStore;
+    private readonly string _browserProfileDirectory;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ObservableCollection<PublishingChapterListItem> _chapters = [];
 
@@ -26,17 +29,20 @@ public partial class PublishingCenterWindow : Window
     private Chapter? _selectedChapter;
     private PublishingPreparedChapter? _preparedChapter;
     private PublishingValidationResult? _currentValidation;
+    private PublishingBrowserAccount _browserAccount = new();
     private bool _isLoaded;
     private bool _isBusy;
     private bool _refreshingChapters;
     private bool _mappingEditorOpen;
+    private bool _browserAssistantOpen;
+    private bool _authorBrowserInitialized;
 
-    public PublishingCenterWindow(ProjectDocument project, PublishingStateStore stateStore)
+    public PublishingCenterView(ProjectDocument project, PublishingStateStore stateStore)
         : this(project, stateStore, CreatePlatformSettingsStore(stateStore))
     {
     }
 
-    public PublishingCenterWindow(
+    public PublishingCenterView(
         ProjectDocument project,
         PublishingStateStore stateStore,
         PublishingPlatformSettingsStore platformSettingsStore)
@@ -49,10 +55,335 @@ public partial class PublishingCenterWindow : Window
         _project = project;
         _stateStore = stateStore;
         _platformSettingsStore = platformSettingsStore;
+        var dataDirectory = Path.GetDirectoryName(Path.GetFullPath(stateStore.FilePath))
+                            ?? throw new ArgumentException("发布状态文件缺少数据目录。", nameof(stateStore));
+        _browserAccountStore = new PublishingBrowserAccountStore(dataDirectory);
+        _browserProfileDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Inkstone",
+            "BrowserProfiles",
+            "Fanqie");
 
         HeaderMetaText.Text = $"{project.Title} · {project.Chapters.Count:N0} 章 · {project.Chapters.Sum(chapter => ProofreadingService.CountWords(chapter.Content)):N0} 字";
         ChapterList.ItemsSource = _chapters;
         RefreshActionAvailability();
+    }
+
+    public event EventHandler? BackRequested;
+
+    public void CancelBackgroundWork() => _lifetime.Cancel();
+
+    private void Back_Click(object sender, RoutedEventArgs e) => BackRequested?.Invoke(this, EventArgs.Empty);
+
+    private async Task OpenBrowserAssistantAsync()
+    {
+        _browserAssistantOpen = true;
+        WorkspaceGrid.Visibility = Visibility.Collapsed;
+        BrowserAssistantPanel.Visibility = Visibility.Visible;
+        UpdateBrowserChapterSummary();
+        SetBusy(true, "正在连接番茄作者后台...");
+        try
+        {
+            await EnsureAuthorBrowserAsync();
+            if (string.IsNullOrWhiteSpace(AuthorWebView.CoreWebView2.Source)
+                || string.Equals(AuthorWebView.CoreWebView2.Source, "about:blank", StringComparison.OrdinalIgnoreCase))
+            {
+                AuthorWebView.CoreWebView2.Navigate(FanqieAssistedPublishingProvider.AuthorPortalUrl);
+            }
+            SetFooterStatus("浏览器助手已打开。登录番茄后可绑定账号并填入当前章节。", FooterStatusKind.Information);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception error)
+        {
+            SetFooterStatus($"无法初始化番茄浏览器：{error.Message}", FooterStatusKind.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task EnsureAuthorBrowserAsync()
+    {
+        if (_authorBrowserInitialized) return;
+        Directory.CreateDirectory(_browserProfileDirectory);
+        var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: _browserProfileDirectory);
+        await AuthorWebView.EnsureCoreWebView2Async(environment);
+        AuthorWebView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+        AuthorWebView.CoreWebView2.NavigationStarting += (_, args) =>
+        {
+            BrowserAddressText.Text = FormatBrowserAddress(args.Uri);
+        };
+        AuthorWebView.CoreWebView2.NavigationCompleted += (_, args) =>
+        {
+            BrowserAddressText.Text = FormatBrowserAddress(AuthorWebView.CoreWebView2.Source);
+            if (!args.IsSuccess)
+                SetFooterStatus("番茄页面加载失败，请检查网络后刷新。", FooterStatusKind.Warning);
+            RefreshActionAvailability();
+        };
+        AuthorWebView.CoreWebView2.NewWindowRequested += (_, args) =>
+        {
+            args.Handled = true;
+            if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri)
+                && string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                AuthorWebView.CoreWebView2.Navigate(uri.AbsoluteUri);
+            }
+        };
+        _authorBrowserInitialized = true;
+    }
+
+    private async void BrowserOpenPortal_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy) return;
+        SetBusy(true, "正在打开番茄作者后台...");
+        try
+        {
+            await EnsureAuthorBrowserAsync();
+            AuthorWebView.CoreWebView2.Navigate(FanqieAssistedPublishingProvider.AuthorPortalUrl);
+        }
+        catch (Exception error)
+        {
+            SetFooterStatus($"无法打开番茄作者后台：{error.Message}", FooterStatusKind.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void BrowserReload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || !_authorBrowserInitialized) return;
+        AuthorWebView.CoreWebView2.Reload();
+    }
+
+    private void FanqieMoreActions_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.PlacementTarget = button;
+        menu.IsOpen = true;
+    }
+
+    private void BrowserBack_Click(object sender, RoutedEventArgs e)
+    {
+        _browserAssistantOpen = false;
+        BrowserAssistantPanel.Visibility = Visibility.Collapsed;
+        WorkspaceGrid.Visibility = Visibility.Visible;
+        SetBusy(false);
+        RefreshActionAvailability();
+    }
+
+    private async void BindAccount_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || _currentProvider?.Descriptor.Id != PublishingPlatformIds.Fanqie) return;
+        var label = BrowserAccountLabelBox.Text.Trim();
+        if (label.Length == 0) label = "番茄账号";
+        var previous = _browserAccount.Copy();
+        _browserAccount = new PublishingBrowserAccount
+        {
+            ProviderId = PublishingPlatformIds.Fanqie,
+            AccountLabel = label,
+            IsBound = true,
+            BoundAt = DateTimeOffset.Now,
+        };
+        SetBusy(true, "正在保存本机账号绑定...");
+        try
+        {
+            await _browserAccountStore.SaveAsync(_browserAccount, _lifetime.Token);
+            RefreshBrowserAccountStatus();
+            SetFooterStatus($"已将“{label}”绑定到此设备的番茄浏览器会话。", FooterStatusKind.Information);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            _browserAccount = previous;
+            RefreshBrowserAccountStatus();
+        }
+        catch (Exception error)
+        {
+            _browserAccount = previous;
+            RefreshBrowserAccountStatus();
+            SetFooterStatus($"账号绑定保存失败：{error.Message}", FooterStatusKind.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async void UnbindAccount_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || !_browserAccount.IsBound) return;
+        var previous = _browserAccount.Copy();
+        _browserAccount.IsBound = false;
+        _browserAccount.BoundAt = null;
+        SetBusy(true, "正在解除本机账号绑定...");
+        try
+        {
+            await _browserAccountStore.SaveAsync(_browserAccount, _lifetime.Token);
+            RefreshBrowserAccountStatus();
+            SetFooterStatus("已解除账号备注绑定；浏览器中的番茄登录状态仍保留。", FooterStatusKind.Information);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            _browserAccount = previous;
+            RefreshBrowserAccountStatus();
+        }
+        catch (Exception error)
+        {
+            _browserAccount = previous;
+            RefreshBrowserAccountStatus();
+            SetFooterStatus($"解除绑定失败：{error.Message}", FooterStatusKind.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async void OneClickPublish_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || _currentProvider?.Descriptor.Id != PublishingPlatformIds.Fanqie) return;
+        if (!_browserAccount.IsBound)
+        {
+            await OpenBrowserAssistantAsync();
+            BrowserFillStatusText.Text = "请先在左侧登录番茄并绑定账号；完成后即可一键填稿。";
+            SetFooterStatus("先登录并绑定番茄账号，之后即可一键填入当前章节。", FooterStatusKind.Information);
+            return;
+        }
+        if (_selectedChapter is null || _preparedChapter is null || _currentValidation?.CanContinue != true)
+        {
+            SetFooterStatus("先处理平台校验问题，当前章节才能发布。", FooterStatusKind.Warning);
+            return;
+        }
+
+        var browserWasReady = _authorBrowserInitialized;
+        var pageWasOnFanqie = IsCurrentPageFanqie();
+        await OpenBrowserAssistantAsync();
+        if (!browserWasReady || !pageWasOnFanqie)
+        {
+            BrowserFillStatusText.Text = "请在左侧番茄后台打开本章编辑页，再点此处一键填稿。";
+            SetFooterStatus("番茄后台已打开；进入章节编辑页后再点“一键发布”填入稿件。", FooterStatusKind.Information);
+            return;
+        }
+
+        await FillCurrentChapterAsync();
+    }
+
+    private async void FillChapter_Click(object sender, RoutedEventArgs e) => await FillCurrentChapterAsync();
+
+    private async Task FillCurrentChapterAsync()
+    {
+        if (_isBusy || !_authorBrowserInitialized || !_browserAccount.IsBound
+            || _currentProvider?.Descriptor.Id != PublishingPlatformIds.Fanqie
+            || _selectedChapter is null || _preparedChapter is null || _currentValidation?.CanContinue != true)
+            return;
+        if (!IsCurrentPageFanqie())
+        {
+            SetFooterStatus("请先在内嵌浏览器打开番茄作者后台的章节编辑页，再填入稿件。", FooterStatusKind.Warning);
+            return;
+        }
+
+        var chapter = _selectedChapter;
+        var prepared = _preparedChapter;
+        var selectedChapterId = chapter.Id;
+        var filledSuccessfully = false;
+        SetBusy(true, "正在将章节内容填入番茄页面...");
+        try
+        {
+            var script = FanqieBrowserFillScript.Create(prepared.Title, prepared.Content);
+            var resultJson = await AuthorWebView.CoreWebView2.ExecuteScriptAsync(script);
+            var result = FanqieBrowserFillScript.ParseResult(resultJson);
+            if (result is null)
+                SetFooterStatus("番茄页面没有返回填稿结果，请重新打开章节编辑页后重试。", FooterStatusKind.Warning);
+            else
+            {
+                BrowserFillStatusText.Text = result.Message;
+                BrowserFillStatusText.Foreground = result.Success
+                    ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#397BAE"))
+                    : ResourceBrush("AmberBrush", "#9B681C");
+                SetFooterStatus(result.Message, result.Success ? FooterStatusKind.Information : FooterStatusKind.Warning);
+                filledSuccessfully = result.Success;
+            }
+        }
+        catch (Exception error)
+        {
+            BrowserFillStatusText.Text = "填稿脚本运行失败，请检查页面后重试。";
+            SetFooterStatus($"填入章节失败：{error.Message}", FooterStatusKind.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+
+        if (!filledSuccessfully || _projectState is null || _currentTarget is null) return;
+        await SaveMutationAsync(
+            () => PublishingService.MarkPrepared(_projectState, _currentTarget, chapter),
+            $"《{chapter.Title}》已填入番茄编辑页，请检查后手动确认发布。",
+            refreshChapters: true,
+            selectedChapterId: selectedChapterId);
+    }
+
+    private bool IsCurrentPageFanqie()
+    {
+        if (!_authorBrowserInitialized
+            || !Uri.TryCreate(AuthorWebView.CoreWebView2.Source, UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            return false;
+        return string.Equals(uri.Host, "fanqienovel.com", StringComparison.OrdinalIgnoreCase)
+               || uri.Host.EndsWith(".fanqienovel.com", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FormatBrowserAddress(string? address) =>
+        Uri.TryCreate(address, UriKind.Absolute, out var uri)
+            ? $"{uri.Host}{uri.AbsolutePath}"
+            : "正在连接番茄作者后台...";
+
+    private void RefreshBrowserAccountStatus()
+    {
+        BrowserAccountLabelBox.Text = _browserAccount.AccountLabel;
+        UnbindAccountButton.Visibility = _browserAccount.IsBound ? Visibility.Visible : Visibility.Collapsed;
+        if (_browserAccount.IsBound)
+        {
+            BrowserAccountStatusDot.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4D8FC8"));
+            BrowserAccountStatusText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#397BAE"));
+            BrowserAccountStatusText.Text = $"此设备已绑定 · {_browserAccount.AccountLabel}";
+            BrowserAccountHintText.Text = "绑定状态仅代表你已确认登录；实际登录有效期以番茄页面为准。";
+        }
+        else
+        {
+            BrowserAccountStatusDot.Background = ResourceBrush("InkFaintBrush", "#87908A");
+            BrowserAccountStatusText.ClearValue(TextBlock.ForegroundProperty);
+            BrowserAccountStatusText.Text = "尚未绑定账号";
+            BrowserAccountHintText.Text = "登录凭据由浏览器在本机保存，砚台只记录账号备注。";
+        }
+        RefreshActionAvailability();
+    }
+
+    private void UpdateBrowserChapterSummary()
+    {
+        if (_selectedChapter is null || _preparedChapter is null)
+        {
+            BrowserChapterTitleText.Text = "未选择章节";
+            BrowserChapterMetaText.Text = "选择有效章节后可自动填入";
+            RefreshActionAvailability();
+            return;
+        }
+
+        BrowserChapterTitleText.Text = _preparedChapter.Title;
+        var readiness = _currentValidation?.CanContinue == true ? "校验通过" : "有校验问题，暂不能填入";
+        BrowserChapterMetaText.Text = $"{_preparedChapter.CharacterCount:N0} 字 · {readiness}";
+        RefreshActionAvailability();
+    }
+
+    private void PublishingView_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        var compact = e.NewSize.Width < 1080;
+        ChapterColumn.Width = new GridLength(compact ? 248 : 300);
+        WorkspaceGrid.Margin = compact ? new Thickness(8, 8, 8, 10) : new Thickness(12, 10, 12, 12);
     }
 
     private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -64,6 +395,15 @@ public partial class PublishingCenterWindow : Window
         try
         {
             _projectState = await _stateStore.LoadProjectAsync(_project.Id, _lifetime.Token);
+            try
+            {
+                _browserAccount = await _browserAccountStore.LoadAsync(PublishingPlatformIds.Fanqie, _lifetime.Token);
+                RefreshBrowserAccountStatus();
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                SetFooterStatus($"番茄账号状态读取失败：{error.Message}", FooterStatusKind.Warning);
+            }
             IReadOnlyList<PublishingPlatformDefinition> customPlatforms = [];
             try
             {
@@ -89,12 +429,6 @@ public partial class PublishingCenterWindow : Window
         {
             SetBusy(false);
         }
-    }
-
-    private void Window_Closed(object? sender, EventArgs e)
-    {
-        _lifetime.Cancel();
-        _lifetime.Dispose();
     }
 
     private void ReloadPlatformItems(
@@ -128,6 +462,8 @@ public partial class PublishingCenterWindow : Window
         RemoteBookTitleBox.Text = _currentTarget.RemoteBookTitle;
         RemoteBookIdBox.Text = _currentTarget.RemoteBookId;
         OpenPortalButtonText.Text = $"打开{_currentProvider.Descriptor.DisplayName}作者后台";
+        if (_currentProvider.Descriptor.Id == PublishingPlatformIds.Fanqie)
+            OpenPortalButtonText.Text = "番茄浏览器助手 · 绑定账号与填稿";
         MappingPlatformInitialText.Text = selected.Initial;
         PortalHelpButton.Visibility = string.IsNullOrWhiteSpace(_currentProvider.Descriptor.HelpUrl)
             ? Visibility.Collapsed
@@ -142,7 +478,7 @@ public partial class PublishingCenterWindow : Window
     {
         if (_isBusy) return;
         var selectedProviderId = _currentProvider?.Descriptor.Id;
-        var dialog = new PublishingPlatformManagerWindow(_platformSettingsStore) { Owner = this };
+        var dialog = new PublishingPlatformManagerWindow(_platformSettingsStore) { Owner = Window.GetWindow(this) };
         dialog.ShowDialog();
         if (!dialog.HasChanges) return;
 
@@ -240,6 +576,11 @@ public partial class PublishingCenterWindow : Window
     private async void OpenPortal_Click(object sender, RoutedEventArgs e)
     {
         if (_currentProvider is null || _currentTarget is null || _isBusy) return;
+        if (_currentProvider.Descriptor.Id == PublishingPlatformIds.Fanqie)
+        {
+            await OpenBrowserAssistantAsync();
+            return;
+        }
         SetBusy(true, "正在打开官方作者后台...");
         try
         {
@@ -438,6 +779,7 @@ public partial class PublishingCenterWindow : Window
             ValidationIssueList.ItemsSource = null;
             ValidationEmptyText.Visibility = Visibility.Collapsed;
             SetValidationAppearance(null);
+            UpdateBrowserChapterSummary();
             RefreshActionAvailability();
             return;
         }
@@ -470,6 +812,7 @@ public partial class PublishingCenterWindow : Window
         ValidationIssueList.ItemsSource = issueItems;
         ValidationEmptyText.Visibility = issueItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SetValidationAppearance(_currentValidation);
+        UpdateBrowserChapterSummary();
         RefreshActionAvailability();
         if (animate) AnimateDetailChange();
     }
@@ -627,8 +970,9 @@ public partial class PublishingCenterWindow : Window
         _isBusy = isBusy;
         BusyProgress.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
         WorkspaceGrid.IsEnabled = !isBusy;
-        PlatformCombo.IsEnabled = !isBusy;
-        ManagePlatformsButton.IsEnabled = !isBusy;
+        BrowserAssistantPanel.IsEnabled = !isBusy;
+        PlatformCombo.IsEnabled = !isBusy && !_browserAssistantOpen;
+        ManagePlatformsButton.IsEnabled = !isBusy && !_browserAssistantOpen;
         if (!string.IsNullOrWhiteSpace(message))
             SetFooterStatus(message, FooterStatusKind.Information);
         RefreshActionAvailability();
@@ -637,9 +981,22 @@ public partial class PublishingCenterWindow : Window
     private void RefreshActionAvailability()
     {
         var hasProvider = _currentProvider is not null && _currentTarget is not null;
+        var isFanqie = _currentProvider?.Descriptor.Id == PublishingPlatformIds.Fanqie;
         var canContinue = !_isBusy
                           && _selectedChapter is not null
                           && _currentValidation?.CanContinue == true;
+        FanqieActionsPanel.Visibility = isFanqie ? Visibility.Visible : Visibility.Collapsed;
+        FanqieActionHintText.Visibility = isFanqie ? Visibility.Visible : Visibility.Collapsed;
+        OtherPublishingActionsPanel.Visibility = isFanqie ? Visibility.Collapsed : Visibility.Visible;
+        SubmitSectionHeaderGrid.Visibility = isFanqie ? Visibility.Collapsed : Visibility.Visible;
+        PortalActionRow.Visibility = isFanqie ? Visibility.Collapsed : Visibility.Visible;
+        OneClickPublishButtonText.Text = _browserAccount.IsBound ? "一键发布" : "连接番茄账号";
+        OneClickPublishButton.IsEnabled = !_isBusy && isFanqie && (!_browserAccount.IsBound || canContinue);
+        FanqieMoreActionsButton.IsEnabled = !_isBusy && isFanqie && _selectedChapter is not null;
+        var markPreparedItem = FanqieMoreActionsButton.ContextMenu?.Items
+            .OfType<MenuItem>()
+            .FirstOrDefault(item => Equals(item.Header, "标记为已准备"));
+        if (markPreparedItem is not null) markPreparedItem.IsEnabled = canContinue;
         SaveMappingButton.IsEnabled = !_isBusy && hasProvider;
         ToggleMappingButton.IsEnabled = !_isBusy && hasProvider;
         PrepareButton.IsEnabled = canContinue;
@@ -649,6 +1006,17 @@ public partial class PublishingCenterWindow : Window
         PortalHelpButton.IsEnabled = !_isBusy && hasProvider && !string.IsNullOrWhiteSpace(_currentProvider?.Descriptor.HelpUrl);
         MarkPublishedButton.IsEnabled = canContinue;
         RemoteChapterIdBox.IsEnabled = canContinue;
+        BindAccountButton.IsEnabled = !_isBusy
+                                       && _currentProvider?.Descriptor.Id == PublishingPlatformIds.Fanqie
+                                       && IsCurrentPageFanqie();
+        UnbindAccountButton.IsEnabled = !_isBusy && _browserAccount.IsBound;
+        BrowserOpenPortalButton.IsEnabled = !_isBusy;
+        BrowserReloadButton.IsEnabled = !_isBusy && _authorBrowserInitialized;
+        FillChapterButton.IsEnabled = canContinue
+                                      && _browserAccount.IsBound
+                                      && _currentProvider?.Descriptor.Id == PublishingPlatformIds.Fanqie
+                                      && _authorBrowserInitialized
+                                      && IsCurrentPageFanqie();
     }
 
     private void SetFooterStatus(string message, FooterStatusKind kind)

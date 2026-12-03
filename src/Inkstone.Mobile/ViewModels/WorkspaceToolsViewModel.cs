@@ -172,6 +172,20 @@ public partial class WorkspaceToolsViewModel : ObservableObject
 
     [ObservableProperty] private string currentChapterTitle = "当前章节";
     [ObservableProperty] private string currentVolumeTitle = "当前分卷";
+    [ObservableProperty] private string currentUnitHeading = "当前章节";
+    [ObservableProperty] private string moveToContainerLabel = "移动到所选分卷";
+    [ObservableProperty] private string recycleBinHeading = "章节回收站";
+    [ObservableProperty] private string unitPluralLabel = "章节";
+    [ObservableProperty] private string containerLabel = "分卷";
+    [ObservableProperty] private string unitOutlineLabel = "章节细纲";
+    [ObservableProperty] private string unitIntentLabel = "章节意图";
+    [ObservableProperty] private string unitSelectionLabel = "选择章节";
+    [ObservableProperty] private string unitPurposePlaceholder = "章节作用：本章要完成什么叙事任务";
+    [ObservableProperty] private string unitSummaryPlaceholder = "本章概述";
+    [ObservableProperty] private string unitOpeningPlaceholder = "开场与切入";
+    [ObservableProperty] private string unitDevelopmentPlaceholder = "冲突推进";
+    [ObservableProperty] private string unitTurningPlaceholder = "关键转折";
+    [ObservableProperty] private string unitEndingPlaceholder = "章末结果与钩子";
     [ObservableProperty] private VolumeToolItem? selectedVolume;
 
     partial void OnIsBusyChanged(bool value) => CanRun = !value;
@@ -219,6 +233,10 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     [RelayCommand]
     private async Task OpenAdvancedExportAsync() =>
         await Inkstone.Mobile.Controls.UiAnimations.NavigateAsync("advancedexport");
+
+    [RelayCommand]
+    private async Task OpenManuscriptImportAsync() =>
+        await Inkstone.Mobile.Controls.UiAnimations.NavigateAsync("manuscriptimport");
 
     [RelayCommand]
     private void SelectSection(string? section)
@@ -341,7 +359,8 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveChapterOutlineAsync()
     {
-        var chapter = ActiveProject().Chapters.FirstOrDefault(item => item.Id == SelectedOutlineDetailChapter?.Id);
+        var project = ActiveProject();
+        var chapter = project.Chapters.FirstOrDefault(item => item.Id == SelectedOutlineDetailChapter?.Id);
         if (chapter is null)
         {
             SetStatus("请选择要编辑的章节。", true);
@@ -357,10 +376,10 @@ public partial class WorkspaceToolsViewModel : ObservableObject
         chapter.DetailedOutline.TurningPoint = ChapterOutlineTurningPoint.Trim();
         chapter.DetailedOutline.EndingHook = ChapterOutlineEndingHook.Trim();
         chapter.DetailedOutline.Status = SelectedChapterOutlineStatus?.Value ?? PlanningItemStatus.Planned;
-        await CommitAsync("章节细纲已保存");
+        await CommitAsync($"{WorkTypeCatalog.Get(project.WorkType).UnitLabel}细纲已保存");
         RefreshOutline();
         SelectedOutlineDetailChapter = OutlineDetailChapterChoices.FirstOrDefault(item => item.Id == chapter.Id);
-        SetStatus("章节细纲已保存。", false);
+        SetStatus($"{WorkTypeCatalog.Get(project.WorkType).UnitLabel}细纲已保存。", false);
     }
 
     [RelayCommand]
@@ -881,11 +900,23 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     [RelayCommand]
     private async Task NewProjectAsync()
     {
-        var title = await _dialogs.PromptAsync("新建小说", "输入作品名称", $"新作品 {_workspace.Library.Projects.Count + 1}", "作品名称");
-        if (title is null) return;
-        var premise = await _dialogs.PromptAsync("故事核心", "可先留空，之后在写作页继续完善", placeholder: "一句话故事核心");
+        var workTypes = WorkTypeCatalog.All;
+        var selectedLabel = await _dialogs.PickAsync("选择创作类型", "取消", workTypes.Select(item => item.Label).ToArray());
+        if (string.IsNullOrWhiteSpace(selectedLabel)) return;
+        var workType = workTypes.FirstOrDefault(item => item.Label == selectedLabel)?.Type ?? WorkType.Novel;
+        var descriptor = WorkTypeCatalog.Get(workType);
+        var title = await _dialogs.PromptAsync($"新建{descriptor.Label}", "输入作品名称", $"新作品 {_workspace.Library.Projects.Count + 1}", "作品名称");
+        if (string.IsNullOrWhiteSpace(title)) return;
+        var premiseLabel = workType switch
+        {
+            WorkType.Screenplay => "故事梗概 / Logline",
+            WorkType.StagePlay => "戏剧梗概",
+            WorkType.Essay => "主题 / 核心观点",
+            _ => "故事核心",
+        };
+        var premise = await _dialogs.PromptAsync(premiseLabel, "可先留空，之后在写作页继续完善", placeholder: premiseLabel);
         if (premise is null) return;
-        var project = ProjectDocument.CreateBlank(title, premise);
+        var project = ProjectDocument.CreateBlank(title, premise, workType);
         _workspace.Library.Projects.Add(project);
         _workspace.Library.ActiveProjectId = project.Id;
         await CommitAsync("已创建新作品");
@@ -918,16 +949,17 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     private async Task NewVolumeAsync()
     {
         var project = ActiveProject();
+        var descriptor = WorkTypeCatalog.Get(project.WorkType);
         var title = await _dialogs.PromptAsync(
-            "新建分卷", "输入分卷名称", $"第{project.Volumes.Count + 1}卷", "分卷名称");
+            $"新建{descriptor.ContainerLabel}", "输入名称", $"第{project.Volumes.Count + 1}{descriptor.ContainerLabel}", "名称");
         if (string.IsNullOrWhiteSpace(title)) return;
         var volume = new Volume { Title = title.Trim() };
-        var chapter = new Chapter { Title = $"第{project.Chapters.Count + 1}章", VolumeId = volume.Id };
+        var chapter = new Chapter { Title = WorkTypeCatalog.NewUnitTitle(project.WorkType, project.Chapters.Count + 1), VolumeId = volume.Id };
         project.Volumes.Add(volume);
         project.Chapters.Add(chapter);
         project.ActiveVolumeId = volume.Id;
         project.ActiveChapterId = chapter.Id;
-        await CommitAsync("已创建分卷");
+        await CommitAsync($"已创建{descriptor.ContainerLabel}");
         RefreshAll();
         SetStatus($"已创建“{volume.Title}”。", false);
     }
@@ -936,13 +968,14 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     private async Task RenameVolumeAsync()
     {
         var project = ActiveProject();
+        var containerLabel = WorkTypeCatalog.Get(project.WorkType).ContainerLabel;
         var volume = project.ActiveVolume;
-        var title = await _dialogs.PromptAsync("重命名分卷", "输入新的分卷名称", volume.Title, "分卷名称");
+        var title = await _dialogs.PromptAsync($"重命名{containerLabel}", "输入新的名称", volume.Title, "名称");
         if (string.IsNullOrWhiteSpace(title) || title.Trim() == volume.Title) return;
         volume.Title = title.Trim();
-        await CommitAsync("分卷名称已更新");
+        await CommitAsync($"{containerLabel}名称已更新");
         RefreshManage();
-        SetStatus("分卷名称已更新。", false);
+        SetStatus($"{containerLabel}名称已更新。", false);
     }
 
     [RelayCommand]
@@ -1096,7 +1129,22 @@ public partial class WorkspaceToolsViewModel : ObservableObject
     private void RefreshAll()
     {
         if (_workspace.ActiveProject is null) return;
+        var descriptor = WorkTypeCatalog.Get(_workspace.ActiveProject.WorkType);
         CurrentProjectTitle = _workspace.ActiveProject.Title;
+        UnitPluralLabel = descriptor.UnitLabelPlural;
+        ContainerLabel = descriptor.ContainerLabel;
+        RecycleBinHeading = $"{descriptor.UnitLabelPlural}回收站";
+        CurrentUnitHeading = $"当前{descriptor.UnitLabelPlural}";
+        MoveToContainerLabel = $"移动到所选{descriptor.ContainerLabel}";
+        UnitOutlineLabel = WorkTypeCatalog.UnitOutlineLabel(_workspace.ActiveProject.WorkType);
+        UnitIntentLabel = WorkTypeCatalog.UnitIntentLabel(_workspace.ActiveProject.WorkType);
+        UnitSelectionLabel = WorkTypeCatalog.UnitSelectionLabel(_workspace.ActiveProject.WorkType);
+        UnitPurposePlaceholder = WorkTypeCatalog.IsScriptLike(_workspace.ActiveProject.WorkType) ? "场次目的：本场要完成什么戏剧任务" : "章节作用：本章要完成什么叙事任务";
+        UnitSummaryPlaceholder = WorkTypeCatalog.IsScriptLike(_workspace.ActiveProject.WorkType) ? "场次概述" : "本章概述";
+        UnitOpeningPlaceholder = WorkTypeCatalog.IsScriptLike(_workspace.ActiveProject.WorkType) ? "开场与场景引入" : "开场与切入";
+        UnitDevelopmentPlaceholder = WorkTypeCatalog.IsScriptLike(_workspace.ActiveProject.WorkType) ? "场面推进" : "冲突推进";
+        UnitTurningPlaceholder = WorkTypeCatalog.IsScriptLike(_workspace.ActiveProject.WorkType) ? "关键场面变化" : "关键转折";
+        UnitEndingPlaceholder = WorkTypeCatalog.IsScriptLike(_workspace.ActiveProject.WorkType) ? "场次结尾 / 悬念" : "章末结果与钩子";
         RefreshOutline();
         RefreshKnowledge();
         RefreshVersions();
@@ -1185,7 +1233,7 @@ public partial class WorkspaceToolsViewModel : ObservableObject
         if (_workspace.ActiveProject is not null)
             foreach (var entry in ActiveProject().DeletedChapters)
                 RecycleItems.Add(new DeletedChapterToolItem(entry));
-        RecycleSummary = $"{RecycleItems.Count} 个章节";
+        RecycleSummary = $"{RecycleItems.Count} 个{WorkTypeCatalog.Get(ActiveProject().WorkType).UnitLabelPlural}";
     }
 
     private void RefreshManage()
@@ -1200,7 +1248,8 @@ public partial class WorkspaceToolsViewModel : ObservableObject
             VolumeItems.Add(new VolumeToolItem(
                 volume.Id,
                 volume.Title,
-                project.Chapters.Count(chapter => chapter.VolumeId == volume.Id)));
+                project.Chapters.Count(chapter => chapter.VolumeId == volume.Id),
+                WorkTypeCatalog.UnitCountLabel(project.WorkType)));
         SelectedVolume = VolumeItems.FirstOrDefault(item => item.Id == project.ActiveChapter.VolumeId)
             ?? VolumeItems.FirstOrDefault();
     }
@@ -1236,7 +1285,9 @@ public partial class WorkspaceToolsViewModel : ObservableObject
         ?? throw new InvalidDataException("无法创建一致性检查快照。");
 
     private static string CachePath(string name, string extension) =>
-        Path.Combine(FileSystem.CacheDirectory, $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}{extension}");
+        MobileCache.GetPath(
+            MobileCache.Transfers,
+            $"{name}-{DateTime.Now:yyyyMMdd-HHmmss}{extension}");
 
     private static string SafeFileName(string value)
     {
@@ -1410,7 +1461,7 @@ public sealed record OutlineWriteModeChoice(bool ReplaceExisting, string Label);
 public sealed record ChapterOutlineStatusChoice(PlanningItemStatus Value, string Label);
 public sealed record KnowledgeTypeChoice(KnowledgeEntryType Value, string Label);
 public sealed record KnowledgeFilterChoice(KnowledgeEntryType? Value, string Label);
-public sealed record VolumeToolItem(string Id, string Title, int ChapterCount)
+public sealed record VolumeToolItem(string Id, string Title, int ChapterCount, string UnitCountLabel = "章")
 {
-    public string DisplayText => $"{Title} · {ChapterCount}章";
+    public string DisplayText => $"{Title} · {ChapterCount}{UnitCountLabel}";
 }

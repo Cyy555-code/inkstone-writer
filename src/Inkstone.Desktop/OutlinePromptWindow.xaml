@@ -2,13 +2,13 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AI 规划大纲" Width="480" Height="500" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="White">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="80" /><RowDefinition Height="*" /><RowDefinition Height="64" /></Grid.RowDefinitions>
-        <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="20,0">
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="AI 规划大纲" FontSize="18" FontWeight="SemiBold" />
-                <TextBlock Margin="0,4,0,0" Text="根据故事核心生成可继续编辑的四幕结构" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                <TextBlock Text="AI 规划大纲" FontFamily="{StaticResource SerifFontFamily}" FontSize="19" FontWeight="Bold" />
+                <TextBlock Margin="0,4,0,0" Text="根据故事核心生成可继续编辑的四幕结构" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
             </StackPanel>
         </Border>
         <StackPanel Grid.Row="1" Margin="20,18">

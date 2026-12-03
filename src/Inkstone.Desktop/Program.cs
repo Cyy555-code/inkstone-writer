@@ -2,7 +2,7 @@ namespace Inkstone.Desktop;
 
 public static class Program
 {
-    private const string WindowTitle = "砚台 · 小说写作工作台";
+    private const string WindowTitle = "砚台 · 文本创作工作台";
     private const string LoginWindowTitle = "砚台 · 本地身份";
     private const int RestoreWindow = 9;
 

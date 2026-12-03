@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Inkstone.Core.Models;
 using Inkstone.Core.Services;
+using Inkstone.Mobile.Services;
 
 namespace Inkstone.Mobile.ViewModels;
 
@@ -10,7 +11,8 @@ public partial class WorkspaceViewModel(
     IProjectStorage storage,
     LibraryBackupService backupService,
     AiService aiService,
-    EditorPreferencesStore editorPreferencesStore) : ObservableObject
+    EditorPreferencesStore editorPreferencesStore,
+    IMobileDialogService dialogs) : ObservableObject
 {
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private CancellationTokenSource? _saveDelay;
@@ -58,6 +60,7 @@ public partial class WorkspaceViewModel(
     [ObservableProperty] private bool isFindPanelVisible;
     [ObservableProperty] private bool findCaseSensitive;
     [ObservableProperty] private bool typewriterMode;
+    [ObservableProperty] private bool isScriptToolsVisible;
     [ObservableProperty] private bool autoIndentNewParagraph;
     [ObservableProperty] private bool hasReviewIssues;
     [ObservableProperty] private bool hasReviewOverflow;
@@ -78,6 +81,13 @@ public partial class WorkspaceViewModel(
     [ObservableProperty] private string activeProjectTitle = "选择作品";
     [ObservableProperty] private string chapterSearchText = string.Empty;
     [ObservableProperty] private string navigationChapterCountText = "0 章";
+    [ObservableProperty] private string unitLabel = "章";
+    [ObservableProperty] private string unitPluralLabel = "章节";
+    [ObservableProperty] private string unitTitlePlaceholder = "章节标题";
+    [ObservableProperty] private string unitStatusLabel = "章节状态";
+    [ObservableProperty] private string unitIntentPlaceholder = "本章意图";
+    [ObservableProperty] private string navigatorTitleText = "作品与章节";
+    [ObservableProperty] private string emptyNavigationText = "没有匹配的章节";
     [ObservableProperty] private string focusButtonText = "专注";
     [ObservableProperty] private string projectInfoButtonText = "作品信息";
     [ObservableProperty] private string typoCountText = "错字 0";
@@ -189,6 +199,45 @@ public partial class WorkspaceViewModel(
     {
         _library = library.Projects.Count == 0 ? LibraryDocument.CreateSample() : library;
         await ApplyExternalChangesAsync(statusMessage);
+    }
+
+    public async Task CommitLibraryReplacementAsync(
+        LibraryDocument library,
+        string statusMessage,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        if (library.Projects.Count == 0)
+            throw new InvalidOperationException("不能保存空书库。");
+
+        CancelPendingSave();
+        await _saveGate.WaitAsync(cancellationToken);
+        try
+        {
+            SaveStatus = "保存中";
+            await storage.SaveLibraryAsync(library, cancellationToken);
+
+            _library = library;
+            var project = _library.Projects.FirstOrDefault(item => item.Id == _library.ActiveProjectId)
+                ?? _library.Projects[0];
+            _library.ActiveProjectId = project.Id;
+            LoadProject(project);
+            IsInitialized = true;
+            SaveStatus = statusMessage;
+            HasError = false;
+            ErrorMessage = string.Empty;
+        }
+        catch (Exception error)
+        {
+            HasError = true;
+            ErrorMessage = $"保存失败：{error.Message}";
+            SaveStatus = "保存失败";
+            throw;
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
     }
 
     public async Task FlushForSynchronizationAsync(CancellationToken cancellationToken = default)
@@ -428,6 +477,20 @@ public partial class WorkspaceViewModel(
         EditorFocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    [RelayCommand]
+    private void InsertScriptBlock(string? block)
+    {
+        if (_activeProject is null || !WorkTypeCatalog.IsScriptLike(_activeProject.WorkType) || string.IsNullOrEmpty(block)) return;
+
+        var content = ChapterContent ?? string.Empty;
+        var start = Math.Clamp(EditorCursorPosition, 0, content.Length);
+        var selectionLength = Math.Clamp(EditorSelectionLength, 0, content.Length - start);
+        ChapterContent = content.Remove(start, selectionLength).Insert(start, block);
+        EditorCursorPosition = start + block.Length;
+        EditorSelectionLength = 0;
+        EditorFocusRequested?.Invoke(this, EventArgs.Empty);
+    }
+
     public void SetCompactLayout(bool compact)
     {
         if (IsCompactLayout == compact) return;
@@ -548,9 +611,25 @@ public partial class WorkspaceViewModel(
     }
 
     [RelayCommand]
-    private void AddProject()
+    private async Task AddProjectAsync()
     {
-        var project = ProjectDocument.CreateBlank($"新作品 {_library.Projects.Count + 1}");
+        var workTypes = WorkTypeCatalog.All;
+        var selectedLabel = await dialogs.PickAsync("选择创作类型", "取消", workTypes.Select(item => item.Label).ToArray());
+        if (string.IsNullOrWhiteSpace(selectedLabel)) return;
+        var selectedType = workTypes.FirstOrDefault(item => item.Label == selectedLabel)?.Type ?? WorkType.Novel;
+        var descriptor = WorkTypeCatalog.Get(selectedType);
+        var title = await dialogs.PromptAsync($"新建{descriptor.Label}", "输入作品名称", $"新作品 {_library.Projects.Count + 1}", "作品名称");
+        if (string.IsNullOrWhiteSpace(title)) return;
+        var premiseLabel = selectedType switch
+        {
+            WorkType.Screenplay => "故事梗概 / Logline",
+            WorkType.StagePlay => "戏剧梗概",
+            WorkType.Essay => "主题 / 核心观点",
+            _ => "故事核心",
+        };
+        var premise = await dialogs.PromptAsync(premiseLabel, "可先留空，之后继续完善", placeholder: premiseLabel);
+        if (premise is null) return;
+        var project = ProjectDocument.CreateBlank(title, premise, selectedType);
         _library.Projects.Add(project);
         _library.ActiveProjectId = project.Id;
         LoadProject(project);
@@ -576,7 +655,8 @@ public partial class WorkspaceViewModel(
         if (_activeProject is null) return;
         var chapter = new Chapter
         {
-            Title = $"第{_activeProject.Chapters.Count + 1}章",
+            Title = WorkTypeCatalog.NewUnitTitle(_activeProject.WorkType, _activeProject.Chapters.Count + 1),
+            Content = _activeProject.WorkType == WorkType.Screenplay ? "INT. 【地点】 - DAY\n\n" : string.Empty,
             VolumeId = _activeProject.ActiveVolumeId,
         };
         _activeProject.Chapters.Add(chapter);
@@ -590,24 +670,37 @@ public partial class WorkspaceViewModel(
     [RelayCommand]
     public async Task SaveNowAsync()
     {
-        if (!IsInitialized) return;
+        try
+        {
+            await SaveNowOrThrowAsync();
+        }
+        catch
+        {
+            // The normal save command reports through HasError/ErrorMessage.
+        }
+    }
+
+    public async Task SaveNowOrThrowAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsInitialized) throw new InvalidOperationException("作品尚未载入，无法保存。");
 
         CancelPendingSave();
-
-        await _saveGate.WaitAsync();
+        await _saveGate.WaitAsync(cancellationToken);
         try
         {
             SaveStatus = "保存中";
-            await storage.SaveLibraryAsync(_library);
+            await storage.SaveLibraryAsync(_library, cancellationToken);
             await TryCreateAutomaticBackupAsync("auto");
             SaveStatus = $"已保存 {DateTime.Now:HH:mm}";
             HasError = false;
+            ErrorMessage = string.Empty;
         }
         catch (Exception error)
         {
             HasError = true;
             ErrorMessage = $"保存失败：{error.Message}";
             SaveStatus = "保存失败";
+            throw;
         }
         finally
         {
@@ -702,6 +795,15 @@ public partial class WorkspaceViewModel(
     private void LoadProject(ProjectDocument project)
     {
         _activeProject = project;
+        var descriptor = WorkTypeCatalog.Get(project.WorkType);
+        IsScriptToolsVisible = WorkTypeCatalog.IsScriptLike(project.WorkType);
+        UnitLabel = descriptor.UnitLabel;
+        UnitPluralLabel = descriptor.UnitLabelPlural;
+        UnitTitlePlaceholder = $"{descriptor.UnitLabel}标题";
+        UnitStatusLabel = $"{descriptor.UnitLabel}状态";
+        UnitIntentPlaceholder = $"本{descriptor.UnitLabel}意图";
+        NavigatorTitleText = $"作品与{descriptor.UnitLabelPlural}";
+        EmptyNavigationText = $"没有匹配的{descriptor.UnitLabelPlural}";
         _suppressUpdates = true;
         ProjectTitle = project.Title;
         ActiveProjectTitle = DisplayTitle(project.Title);
@@ -760,6 +862,7 @@ public partial class WorkspaceViewModel(
     private void RefreshNavigationChapters()
     {
         var query = ChapterSearchText.Trim();
+        var label = WorkTypeCatalog.Get(_activeProject?.WorkType ?? WorkType.Novel).UnitLabelPlural;
         IEnumerable<ChapterOption> matches = string.IsNullOrEmpty(query)
             ? Chapters
             : Chapters.Where(item =>
@@ -770,8 +873,8 @@ public partial class WorkspaceViewModel(
         NavigationChapters.Clear();
         foreach (var chapter in matches) NavigationChapters.Add(chapter);
         NavigationChapterCountText = string.IsNullOrEmpty(query)
-            ? $"{NavigationChapters.Count} 章"
-            : $"找到 {NavigationChapters.Count} 章";
+            ? $"{NavigationChapters.Count} {label}"
+            : $"找到 {NavigationChapters.Count} {label}";
     }
 
     private void UpdateCounts()
@@ -779,12 +882,12 @@ public partial class WorkspaceViewModel(
         WordCountText = $"{CountWords(_activeChapter?.Content ?? string.Empty):N0} 字";
         if (_activeProject is null)
         {
-            ProjectMetaText = "0 章 · 0 字";
+            ProjectMetaText = $"0 {UnitPluralLabel} · 0 字";
             return;
         }
 
         var projectWords = _activeProject.Chapters.Sum(chapter => CountWords(chapter.Content));
-        ProjectMetaText = $"{_activeProject.Chapters.Count} 章 · {projectWords:N0} 字";
+        ProjectMetaText = $"{_activeProject.Chapters.Count} {UnitPluralLabel} · {projectWords:N0} 字";
     }
 
     private void RefreshWritingSummary()

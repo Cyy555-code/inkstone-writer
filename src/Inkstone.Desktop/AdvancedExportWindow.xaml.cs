@@ -18,6 +18,17 @@ public partial class AdvancedExportWindow : Window
     {
         InitializeComponent();
         _project = project;
+        var descriptor = WorkTypeCatalog.Get(project.WorkType);
+        WholeWorkScopeItem.Content = WorkTypeCatalog.WholeWorkLabel(project.WorkType);
+        ContainerScopeItem.Content = WorkTypeCatalog.ContainerSelectionLabel(project.WorkType);
+        UnitScopeItem.Content = WorkTypeCatalog.UnitSelectionLabel(project.WorkType);
+        IncludePremiseCheckBox.Content = descriptor.PremiseLabel;
+        IncludeNotesCheckBox.Content = WorkTypeCatalog.UnitIntentLabel(project.WorkType);
+        IncludeOutlineCheckBox.Content = WorkTypeCatalog.UnitOutlineLabel(project.WorkType);
+        IncludeEmptyCheckBox.Content = $"空白{descriptor.UnitLabelPlural}";
+        IncludeChapterImagesCheckBox.Content = $"{descriptor.UnitLabelPlural}题图";
+        FountainFormatItem.Visibility = WorkTypeCatalog.IsScriptLike(project.WorkType) ? Visibility.Visible : Visibility.Collapsed;
+        PdfFormatItem.Visibility = project.WorkType == WorkType.Novel ? Visibility.Visible : Visibility.Collapsed;
         CopyrightTextBox.Text = $"版权所有 © {DateTime.Now.Year} {(string.IsNullOrWhiteSpace(project.Profile.Author) ? project.Title : project.Profile.Author)}";
         SelectionList.ItemsSource = _selection;
         _isLoaded = true;
@@ -52,8 +63,8 @@ public partial class AdvancedExportWindow : Window
         {
             foreach (var volume in _project.Volumes)
                 _selection.Add(new ExportSelectionItem(volume.Id, volume.Title, true));
-            SelectionTitleText.Text = "选择分卷";
-            SelectionHintText.Text = "仅导出勾选分卷中的章节";
+            SelectionTitleText.Text = WorkTypeCatalog.ContainerSelectionLabel(_project.WorkType);
+            SelectionHintText.Text = $"仅导出勾选{WorkTypeCatalog.Get(_project.WorkType).ContainerLabel}中的{WorkTypeCatalog.Get(_project.WorkType).UnitLabelPlural}";
         }
         else
         {
@@ -62,8 +73,10 @@ public partial class AdvancedExportWindow : Window
                 var volume = _project.Volumes.FirstOrDefault(item => item.Id == chapter.VolumeId);
                 _selection.Add(new ExportSelectionItem(chapter.Id, $"{volume?.Title} · {chapter.Title}", true));
             }
-            SelectionTitleText.Text = scope == AdvancedExportScope.EntireBook ? "稿件预览" : "选择章节";
-            SelectionHintText.Text = scope == AdvancedExportScope.EntireBook ? "整本小说将按当前章节顺序导出" : "仅导出勾选章节";
+            SelectionTitleText.Text = scope == AdvancedExportScope.EntireBook ? "稿件预览" : WorkTypeCatalog.UnitSelectionLabel(_project.WorkType);
+            SelectionHintText.Text = scope == AdvancedExportScope.EntireBook
+                ? $"{WorkTypeCatalog.WholeWorkLabel(_project.WorkType)}将按当前{WorkTypeCatalog.Get(_project.WorkType).UnitLabelPlural}顺序导出"
+                : $"仅导出勾选{WorkTypeCatalog.Get(_project.WorkType).UnitLabelPlural}";
         }
         SelectionList.IsEnabled = scope != AdvancedExportScope.EntireBook;
         ToggleAllButton.Visibility = scope == AdvancedExportScope.EntireBook ? Visibility.Collapsed : Visibility.Visible;
@@ -81,7 +94,7 @@ public partial class AdvancedExportWindow : Window
         if (!_isLoaded) return;
         var options = BuildOptions();
         var chapters = AdvancedExportService.SelectChapters(_project, options);
-        ExportSummaryText.Text = $"{chapters.Count} 章 · {chapters.Sum(chapter => ProofreadingService.CountWords(chapter.Content)):N0} 字";
+        ExportSummaryText.Text = $"{chapters.Count} {WorkTypeCatalog.UnitCountLabel(_project.WorkType)} · {chapters.Sum(chapter => ProofreadingService.CountWords(chapter.Content)):N0} 字";
         ToggleAllButton.Content = _selection.Any(item => !item.IsSelected) ? "全选" : "取消全选";
         RefreshPublishingOptions();
     }
@@ -91,6 +104,10 @@ public partial class AdvancedExportWindow : Window
         if (!_isLoaded) return;
         var isPdf = Enum.TryParse<AdvancedExportFormat>((FormatCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString(), out var format)
             && format == AdvancedExportFormat.Pdf;
+        var isFountain = format == AdvancedExportFormat.Fountain;
+        IncludeNotesCheckBox.Visibility = isFountain ? Visibility.Collapsed : Visibility.Visible;
+        IncludeOutlineCheckBox.Visibility = isFountain ? Visibility.Collapsed : Visibility.Visible;
+        IncludePlanningCheckBox.Visibility = isFountain ? Visibility.Collapsed : Visibility.Visible;
         PublishingOptionsPanel.Visibility = isPdf ? Visibility.Visible : Visibility.Collapsed;
         ContinueButton.Content = isPdf ? "打开出版预览" : "选择保存位置";
     }

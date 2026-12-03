@@ -12,6 +12,7 @@ public enum AdvancedExportFormat
     Docx,
     Epub,
     Pdf,
+    Fountain,
 }
 
 public enum AdvancedExportScope
@@ -82,6 +83,13 @@ public static class AdvancedExportService
                 break;
             case AdvancedExportFormat.Pdf:
                 throw new NotSupportedException("PDF 导出需要使用桌面端出版预览。 ");
+            case AdvancedExportFormat.Fountain:
+                await WriteTextAsync(path, FountainExportService.Build(
+                    project,
+                    chapters,
+                    includeTitle: options.IncludeTitle,
+                    includePremise: options.IncludePremise), cancellationToken).ConfigureAwait(false);
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(options.Format));
         }
@@ -133,7 +141,8 @@ public static class AdvancedExportService
     {
         if (options.IncludePremise && !string.IsNullOrWhiteSpace(project.Premise))
         {
-            builder.AppendLine(markdown ? "## 故事核心" : "【故事核心】");
+            var premiseLabel = WorkTypeCatalog.Get(project.WorkType).PremiseLabel;
+            builder.AppendLine(markdown ? $"## {premiseLabel}" : $"【{premiseLabel}】");
             builder.AppendLine(project.Premise).AppendLine();
         }
         if (options.IncludeOutline && project.Outline.Count > 0)
@@ -188,17 +197,18 @@ public static class AdvancedExportService
             foreach (var chapter in volumeChapters)
             {
                 chapterNumber++;
-                builder.Append(markdown ? "### " : string.Empty).Append("第").Append(chapterNumber).Append("章 ").AppendLine(chapter.Title).AppendLine();
+                builder.Append(markdown ? "### " : string.Empty).AppendLine(WorkTypeCatalog.FormatUnitHeading(project.WorkType, chapterNumber, chapter.Title)).AppendLine();
                 if (options.IncludeOutline && OutlinePlanningService.SummarizeChapter(chapter.DetailedOutline).HasContent)
                 {
-                    builder.AppendLine(markdown ? "#### 章节细纲" : "【章节细纲】");
+                    var outlineLabel = WorkTypeCatalog.UnitOutlineLabel(project.WorkType);
+                    builder.AppendLine(markdown ? $"#### {outlineLabel}" : $"【{outlineLabel}】");
                     foreach (var entry in ChapterOutlineEntries(chapter.DetailedOutline))
                         builder.Append(markdown ? "- **" : "- ").Append(entry.Label).Append(markdown ? "**：" : "：").AppendLine(entry.Value);
                     builder.AppendLine();
                 }
                 if (options.IncludeChapterNotes && !string.IsNullOrWhiteSpace(chapter.Note))
                 {
-                    builder.Append(markdown ? "> 章节意图：" : "章节意图：").AppendLine(chapter.Note).AppendLine();
+                    builder.Append(markdown ? $"> {WorkTypeCatalog.UnitIntentLabel(project.WorkType)}：" : $"{WorkTypeCatalog.UnitIntentLabel(project.WorkType)}：").AppendLine(chapter.Note).AppendLine();
                 }
                 builder.AppendLine(chapter.Content).AppendLine();
             }
@@ -262,7 +272,7 @@ public static class AdvancedExportService
         if (options.IncludeTitle) body.Add(WordParagraph(project.Title, "Title"));
         if (options.IncludePremise && !string.IsNullOrWhiteSpace(project.Premise))
         {
-            body.Add(WordParagraph("故事核心", "Heading1"));
+            body.Add(WordParagraph(WorkTypeCatalog.Get(project.WorkType).PremiseLabel, "Heading1"));
             body.Add(WordParagraph(project.Premise));
         }
         if (options.IncludeOutline && project.Outline.Count > 0)
@@ -301,15 +311,15 @@ public static class AdvancedExportService
             body.Add(WordParagraph(volume.Title, "Heading1"));
             foreach (var chapter in volumeChapters)
             {
-                body.Add(WordParagraph($"第{++chapterNumber}章 {chapter.Title}", "Heading2"));
+                body.Add(WordParagraph(WorkTypeCatalog.FormatUnitHeading(project.WorkType, ++chapterNumber, chapter.Title), "Heading2"));
                 if (options.IncludeOutline && OutlinePlanningService.SummarizeChapter(chapter.DetailedOutline).HasContent)
                 {
-                    body.Add(WordParagraph("章节细纲", "Heading2"));
+                    body.Add(WordParagraph(WorkTypeCatalog.UnitOutlineLabel(project.WorkType), "Heading2"));
                     foreach (var entry in ChapterOutlineEntries(chapter.DetailedOutline))
                         body.Add(WordParagraph($"{entry.Label}：{entry.Value}", "Note"));
                 }
                 if (options.IncludeChapterNotes && !string.IsNullOrWhiteSpace(chapter.Note))
-                    body.Add(WordParagraph($"章节意图：{chapter.Note}", "Note"));
+                    body.Add(WordParagraph($"{WorkTypeCatalog.UnitIntentLabel(project.WorkType)}：{chapter.Note}", "Note"));
                 foreach (var paragraph in SplitParagraphs(chapter.Content)) body.Add(WordParagraph(paragraph));
             }
         }
@@ -378,7 +388,7 @@ public static class AdvancedExportService
                     var chapter = chapters[index];
                     var fileName = $"text/chapter-{index + 1:000}.xhtml";
                     chapterFiles.Add(($"chapter-{index + 1}", fileName, chapter.Title));
-                    WriteXmlEntry(archive, "OEBPS/" + fileName, BuildEpubChapter(chapter, index + 1, options));
+                    WriteXmlEntry(archive, "OEBPS/" + fileName, BuildEpubChapter(project, chapter, index + 1, options));
                 }
                 WriteXmlEntry(archive, "OEBPS/nav.xhtml", BuildEpubNavigation(project, chapterFiles));
                 WriteXmlEntry(archive, "OEBPS/content.opf", BuildEpubPackage(project, chapterFiles));
@@ -392,17 +402,17 @@ public static class AdvancedExportService
         }
     }
 
-    private static XDocument BuildEpubChapter(Chapter chapter, int chapterNumber, AdvancedExportOptions options)
+    private static XDocument BuildEpubChapter(ProjectDocument project, Chapter chapter, int chapterNumber, AdvancedExportOptions options)
     {
-        var body = new XElement(XhtmlNs + "body", new XElement(XhtmlNs + "h1", $"第{chapterNumber}章 {chapter.Title}"));
+        var body = new XElement(XhtmlNs + "body", new XElement(XhtmlNs + "h1", WorkTypeCatalog.FormatUnitHeading(project.WorkType, chapterNumber, chapter.Title)));
         if (options.IncludeOutline && OutlinePlanningService.SummarizeChapter(chapter.DetailedOutline).HasContent)
         {
-            body.Add(new XElement(XhtmlNs + "h2", "章节细纲"));
+            body.Add(new XElement(XhtmlNs + "h2", WorkTypeCatalog.UnitOutlineLabel(project.WorkType)));
             body.Add(new XElement(XhtmlNs + "ul", ChapterOutlineEntries(chapter.DetailedOutline)
                 .Select(entry => new XElement(XhtmlNs + "li", $"{entry.Label}：{entry.Value}"))));
         }
         if (options.IncludeChapterNotes && !string.IsNullOrWhiteSpace(chapter.Note))
-            body.Add(new XElement(XhtmlNs + "p", new XAttribute("class", "note"), $"章节意图：{chapter.Note}"));
+            body.Add(new XElement(XhtmlNs + "p", new XAttribute("class", "note"), $"{WorkTypeCatalog.UnitIntentLabel(project.WorkType)}：{chapter.Note}"));
         foreach (var paragraph in SplitParagraphs(chapter.Content)) body.Add(new XElement(XhtmlNs + "p", paragraph));
         return BuildXhtmlDocument(chapter.Title, body, "../styles.css");
     }
@@ -413,7 +423,7 @@ public static class AdvancedExportService
         if (options.IncludeTitle) body.Add(new XElement(XhtmlNs + "h1", project.Title));
         if (options.IncludePremise && !string.IsNullOrWhiteSpace(project.Premise))
         {
-            body.Add(new XElement(XhtmlNs + "h2", "故事核心"));
+            body.Add(new XElement(XhtmlNs + "h2", WorkTypeCatalog.Get(project.WorkType).PremiseLabel));
             body.Add(new XElement(XhtmlNs + "p", project.Premise));
         }
         if (options.IncludeOutline && project.Outline.Count > 0)

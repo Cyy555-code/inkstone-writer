@@ -9,10 +9,21 @@ public partial class NovelProfileWindow : Window
 {
     private string _coverData;
     private string _coverMimeType;
+    private readonly WorkTypeDescriptor _workType;
 
     public NovelProfileWindow(ProjectDocument project)
+        : this(project, WorkTypeCatalog.Get(project.WorkType))
+    {
+    }
+
+    public NovelProfileWindow(ProjectDocument project, WorkTypeDescriptor workType)
     {
         InitializeComponent();
+        _workType = workType;
+        Title = $"编辑{workType.Label}资料";
+        ProfileHeadingText.Text = $"编辑{workType.Label}资料";
+        TitleLabel.Text = project.WorkType == WorkType.Novel ? "书名" : "作品名称";
+        SynopsisLabel.Text = $"{workType.HomeDescriptionLabel} / 简介";
         TitleBox.Text = project.Title;
         AuthorBox.Text = project.Profile.Author;
         SelectGenre(project.Profile.Genre);
@@ -72,7 +83,7 @@ public partial class NovelProfileWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "选择小说封面",
+            Title = "选择作品封面",
             Filter = "图片文件|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|所有文件|*.*",
             CheckFileExists = true,
         };
@@ -105,7 +116,7 @@ public partial class NovelProfileWindow : Window
         var genre = SelectedGenre;
         var author = AuthorBox?.Text.Trim();
         CoverTitlePreviewText.Text = string.IsNullOrWhiteSpace(title) ? "未命名作品" : title;
-        CoverGenrePreviewText.Text = string.IsNullOrWhiteSpace(genre) ? "原创小说" : genre;
+        CoverGenrePreviewText.Text = string.IsNullOrWhiteSpace(genre) ? _workType.Label : genre;
         CoverAuthorPreviewText.Text = string.IsNullOrWhiteSpace(author) ? "作者未署名" : author;
         var palette = NovelCoverImage.Palette(genre, title);
         CoverPreviewFrame.Background = new System.Windows.Media.SolidColorBrush(palette.Background);
@@ -122,7 +133,7 @@ public partial class NovelProfileWindow : Window
         var title = TitleBox.Text.Trim();
         if (title.Length == 0)
         {
-            StatusText.Text = "请填写书名。";
+            StatusText.Text = "请填写作品名称。";
             TitleBox.Focus();
             return;
         }

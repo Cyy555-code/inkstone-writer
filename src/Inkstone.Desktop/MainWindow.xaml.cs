@@ -19,7 +19,7 @@ public partial class MainWindow : Window
 {
     private const double SidebarExpandedWidth = 280;
     private const double SidebarCollapsedWidth = 72;
-    private const double InspectorPanelWidth = 332;
+    private const double InspectorPanelWidth = 335;
     private const double InspectorHostExpandedWidth = 355;
     private const double InspectorHostCollapsedWidth = 72;
     private const double InspectorCollapseThreshold = 1050;
@@ -51,6 +51,7 @@ public partial class MainWindow : Window
     private AppUpdateCheckResult? _availableUpdate;
     private UserSession? _userSession;
     private bool _isLoading = true;
+    private bool _activeChapterNeedsInitialIndent;
     private bool _isFocusMode;
     private bool _isSidebarCollapsed;
     private bool _isSidebarAnimating;
@@ -60,7 +61,14 @@ public partial class MainWindow : Window
     private bool _isInspectorAnimating;
     private bool _isInspectorAutoCollapsed;
     private bool _isInspectorManuallyExpanded;
+    private bool _isNewProjectPanelOpen;
+    private string _newProjectReturnView = "Home";
+    private bool _isPublishingCenterOpen;
+    private string _publishingReturnView = "Home";
+    private bool _preservePublishingReturnView;
     private bool _isBusy;
+    private bool _isRestoringLibrary;
+    private bool _isManualSaveInProgress;
     private bool _isApplyingTypoBatch;
     private readonly HashSet<string> _selectedReviewIssueIds = new(StringComparer.Ordinal);
     private List<ReviewIssueItem> _reviewItems = [];
@@ -112,6 +120,13 @@ public partial class MainWindow : Window
         _updateSettingsStore = new AppUpdateSettingsStore(_storage.DataDirectory);
         _aiService.TokenUsageReported += AiService_TokenUsageReported;
         InitializeComponent();
+        InlineNewProjectForm.ProjectCreated += InlineNewProjectForm_ProjectCreated;
+        InlineNewProjectForm.Cancelled += InlineNewProjectForm_Cancelled;
+        ChapterBodyBox.AddHandler(
+            TextCompositionManager.TextInputEvent,
+            new TextCompositionEventHandler(ChapterBodyBox_TextInput),
+            handledEventsToo: true);
+        DataObject.AddPastingHandler(ChapterBodyBox, ChapterBodyBox_Pasting);
         UndoButton.CommandTarget = ChapterBodyBox;
         RedoButton.CommandTarget = ChapterBodyBox;
         ChapterBodyBox.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(ChapterBodyBox_ScrollChanged));
@@ -510,6 +525,38 @@ public partial class MainWindow : Window
 
     private void ChapterBodyBox_SelectionChanged(object sender, RoutedEventArgs e) => KeepCaretCentered();
 
+    private void ChapterBodyBox_TextInput(object sender, TextCompositionEventArgs e)
+    {
+        if (!_activeChapterNeedsInitialIndent
+            || WorkTypeCatalog.IsScriptLike(_project.WorkType)
+            || string.IsNullOrWhiteSpace(e.Text)) return;
+        _activeChapterNeedsInitialIndent = false;
+        if (!_editorPreferences.AutoIndentNewParagraph) return;
+
+        var paragraphStart = FindFirstUnindentedParagraphStart(ChapterBodyBox.Text);
+        if (paragraphStart < 0) return;
+
+        const string indent = "　　";
+        var selectionStart = ChapterBodyBox.SelectionStart;
+        var selectionLength = ChapterBodyBox.SelectionLength;
+        ChapterBodyBox.BeginChange();
+        try
+        {
+            ChapterBodyBox.Select(paragraphStart, 0);
+            ChapterBodyBox.SelectedText = indent;
+            ChapterBodyBox.Select(
+                selectionStart >= paragraphStart ? selectionStart + indent.Length : selectionStart,
+                selectionLength);
+        }
+        finally
+        {
+            ChapterBodyBox.EndChange();
+        }
+    }
+
+    private void ChapterBodyBox_Pasting(object sender, DataObjectPastingEventArgs e) =>
+        _activeChapterNeedsInitialIndent = false;
+
     private void KeepCaretCentered()
     {
         if (!_editorPreferences.TypewriterMode || _typewriterScrollQueued || !ChapterBodyBox.IsKeyboardFocusWithin) return;
@@ -526,7 +573,10 @@ public partial class MainWindow : Window
 
     private void ChapterBodyBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (!_editorPreferences.AutoIndentNewParagraph || e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (WorkTypeCatalog.IsScriptLike(_project.WorkType)
+            || !_editorPreferences.AutoIndentNewParagraph
+            || e.Key != Key.Enter
+            || Keyboard.Modifiers != ModifierKeys.None) return;
         var insertionStart = ChapterBodyBox.SelectionStart;
         var beforeCaret = ChapterBodyBox.Text[..insertionStart];
         var lineStart = beforeCaret.LastIndexOf('\n') + 1;
@@ -580,9 +630,36 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_isRestoringLibrary)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            e.Handled = true;
+            _ = SaveLibraryNowAsync();
+            return;
+        }
+
         if (e.Key == Key.Escape && _isEditorFindOpen)
         {
             CloseEditorFind();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape && _isNewProjectPanelOpen)
+        {
+            CancelNewProjectPanel();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape && _isPublishingCenterOpen)
+        {
+            PublishingCenterView_BackRequested(this, EventArgs.Empty);
             e.Handled = true;
             return;
         }
@@ -655,18 +732,59 @@ public partial class MainWindow : Window
             return;
         }
 
-        var compactTopBar = ActualWidth < 980;
+        var compactTopBar = ActualWidth < 1020;
+        var compactHome = ActualWidth < 920;
         BrandTitlePanel.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
         TopSaveStatePanel.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
+        NewProjectButtonText.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
+        NewProjectButton.Padding = compactTopBar ? new Thickness(0) : new Thickness(10, 0, 10, 0);
+        NewProjectButton.Width = compactTopBar ? 34 : double.NaN;
         PublishingButtonText.Visibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
         PublishingButton.Padding = compactTopBar ? new Thickness(0) : new Thickness(9, 0, 9, 0);
-        ProjectSwitcher.Width = compactTopBar ? 120 : 150;
-        foreach (var navigation in new[] { HomeNav, WriteNav, OutlineNav, ReviewNav, PlanningNav })
+        PublishingButton.Width = compactTopBar ? 32 : double.NaN;
+        ProjectSwitcher.Width = compactTopBar ? 118 : 144;
+        foreach (var navigation in new[] { HomeNav, WriteNav, OutlineNav, ReviewNav, PlanningNav, PublishingNav })
         {
-            navigation.MinWidth = compactTopBar ? 56 : 76;
+            navigation.MinWidth = compactTopBar ? 40 : 64;
             navigation.Padding = compactTopBar ? new Thickness(6, 0, 6, 0) : new Thickness(10, 0, 10, 0);
         }
+        var navigationLabelVisibility = compactTopBar ? Visibility.Collapsed : Visibility.Visible;
+        HomeNavLabel.Visibility = navigationLabelVisibility;
+        WriteNavLabel.Visibility = navigationLabelVisibility;
+        OutlineNavLabel.Visibility = navigationLabelVisibility;
+        ReviewNavLabel.Visibility = navigationLabelVisibility;
+        PlanningNavLabel.Visibility = navigationLabelVisibility;
+        PublishingNavLabel.Visibility = navigationLabelVisibility;
+        var navigationIconMargin = compactTopBar ? new Thickness(0) : new Thickness(0, 0, 5, 0);
+        HomeNavIcon.Margin = navigationIconMargin;
+        WriteNavIcon.Margin = navigationIconMargin;
+        OutlineNavIcon.Margin = navigationIconMargin;
+        ReviewNavIcon.Margin = navigationIconMargin;
+        PlanningNavIcon.Margin = navigationIconMargin;
+        PublishingNavIcon.Margin = navigationIconMargin;
         RefreshAiTaskChrome();
+
+        HomeContentGrid.Margin = compactHome
+            ? new Thickness(24, 24, 24, 30)
+            : new Thickness(48, 34, 48, 44);
+        HomeCoverColumn.Width = compactHome ? new GridLength(180) : new GridLength(220);
+        HomeHeroGutterColumn.Width = compactHome ? new GridLength(24) : new GridLength(36);
+        HomeCoverFrame.Width = compactHome ? 180 : 220;
+        HomeCoverFrame.Height = compactHome ? 270 : 330;
+        HomeGeneratedCover.Margin = compactHome ? new Thickness(18) : new Thickness(24, 24, 22, 22);
+        HomeDetailsPanel.MinHeight = compactHome ? 270 : 330;
+        OutlineHeaderBorder.Padding = compactHome
+            ? new Thickness(14, 0, 14, 0)
+            : new Thickness(32, 0, 32, 0);
+        OutlineTabsHint.Visibility = compactHome ? Visibility.Collapsed : Visibility.Visible;
+        OutlineMainTitleText.FontSize = compactHome ? 20 : 25;
+        OutlineProgressBar.Visibility = compactHome ? Visibility.Collapsed : Visibility.Visible;
+        OutlinePrimaryActionText.Visibility = compactHome ? Visibility.Collapsed : Visibility.Visible;
+        OutlineGenerateActionText.Visibility = compactHome ? Visibility.Collapsed : Visibility.Visible;
+        OutlinePrimaryActionGlyph.Margin = compactHome ? new Thickness(0) : new Thickness(0, 0, 7, 0);
+        OutlineGenerateGlyph.Margin = compactHome ? new Thickness(0) : new Thickness(0, 0, 7, 0);
+        OutlinePrimaryActionButton.Width = compactHome ? 42 : double.NaN;
+        GenerateOutlineButton.Width = compactHome ? 42 : double.NaN;
 
         if (ActualWidth < InspectorCollapseThreshold)
         {
@@ -708,10 +826,37 @@ public partial class MainWindow : Window
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
         if (_isLoading) return;
+        if (_isRestoringLibrary)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        _saveTimer.Stop();
+        try
+        {
+            _storage.SaveLibrary(_library);
+        }
+        catch (Exception error)
+        {
+            var choice = MessageBox.Show(
+                this,
+                $"关闭前保存失败，当前修改尚未写入。\n\n{error.Message}\n\n选择“是”仍然退出并放弃未保存修改；选择“否”取消退出，可检查问题后按 Ctrl+S 重试。",
+                "保存失败",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No);
+            if (choice != MessageBoxResult.Yes)
+            {
+                e.Cancel = true;
+                SetStatus("保存失败 · 当前修改尚未写入", "AccentBrush");
+                return;
+            }
+        }
+
         _reviewCancellation?.Cancel();
         _consistencyCancellation?.Cancel();
         _inspirationCancellation?.Cancel();
-        _saveTimer.Stop();
         _responsiveTimer.Stop();
         _autoReviewTimer.Stop();
         _writingDateTimer.Stop();
@@ -719,20 +864,13 @@ public partial class MainWindow : Window
         _silentUpdateCancellation?.Dispose();
         _appUpdateService.Dispose();
         _cloudBackupCoordinator.Dispose();
-        try
-        {
-            _storage.SaveLibrary(_library);
-        }
-        catch
-        {
-            // Closing should not trap the user. The previous atomic save remains intact.
-        }
     }
 
     private void RefreshAll()
     {
         var wasLoading = _isLoading;
         _isLoading = true;
+        RefreshWorkTypeChrome();
         RefreshProjectSwitcher();
         ProjectTitleBox.Text = _project.Title;
         StoryPremiseBox.Text = _project.Premise;
@@ -757,6 +895,7 @@ public partial class MainWindow : Window
     {
         var wasLoading = _isLoading;
         _isLoading = true;
+        RefreshWorkTypeChrome();
         RefreshVolumeSelectors();
         RefreshChapterList();
         RefreshActiveChapter();
@@ -764,6 +903,48 @@ public partial class MainWindow : Window
         RefreshHome();
         RefreshWritingProgress();
         _isLoading = wasLoading;
+    }
+
+    private void RefreshWorkTypeChrome()
+    {
+        var descriptor = WorkTypeCatalog.Get(_project.WorkType);
+        var isScriptLike = WorkTypeCatalog.IsScriptLike(_project.WorkType);
+        ChapterNoteLabel.Text = $"本{descriptor.UnitLabel}意图";
+        OutlineChapterTab.Content = WorkTypeCatalog.UnitOutlineLabel(_project.WorkType);
+        ChapterOutlinePurposeLabel.Text = isScriptLike ? "场次目的" : "章节作用";
+        ChapterOutlineSummaryLabel.Text = isScriptLike ? "场次概述" : "本章概述";
+        ChapterOutlineOpeningLabel.Text = isScriptLike ? "开场与场景引入" : "开场与切入";
+        ChapterOutlineDevelopmentLabel.Text = isScriptLike ? "场面推进" : "冲突推进";
+        ChapterOutlineTurningLabel.Text = isScriptLike ? "关键场面变化" : "关键转折";
+        ChapterOutlineEndingLabel.Text = isScriptLike ? "场次结尾 / 悬念" : "章末结果与钩子";
+        OutlineTabsHint.Text = isScriptLike
+            ? "总纲定方向，场次细纲安排场面，伏笔负责前后呼应"
+            : "总纲定方向，细纲落到章节，伏笔负责前后呼应";
+        UnitHeadingText.Text = descriptor.UnitLabelPlural;
+        AddUnitButtonText.Text = $"新建{descriptor.UnitLabel}";
+        AddUnitIconButton.ToolTip = $"新建{descriptor.UnitLabel}";
+        AddUnitButton.ToolTip = $"新建{descriptor.UnitLabel}";
+        VolumeCombo.ToolTip = $"切换{descriptor.ContainerLabel}";
+        VolumeMenuButton.ToolTip = $"管理{descriptor.ContainerLabel}";
+        NewVolumeMenuItem.Header = $"新建{descriptor.ContainerLabel}…";
+        RenameVolumeMenuItem.Header = $"重命名当前{descriptor.ContainerLabel}…";
+        DeleteVolumeMenuItem.Header = $"删除当前{descriptor.ContainerLabel}…";
+        SidebarCollapseButton.ToolTip = $"收起{descriptor.UnitLabelPlural}面板";
+        SidebarExpandButton.ToolTip = $"展开{descriptor.UnitLabelPlural}面板";
+        ChapterTitleImageButton.Visibility = isScriptLike ? Visibility.Collapsed : Visibility.Visible;
+        ScreenplayFormatButton.Visibility = isScriptLike ? Visibility.Visible : Visibility.Collapsed;
+        ExportFountainMenuItem.Visibility = isScriptLike ? Visibility.Visible : Visibility.Collapsed;
+        PublishingButton.Visibility = _project.WorkType == WorkType.Novel && !_isPublishingCenterOpen ? Visibility.Visible : Visibility.Collapsed;
+        PublishingExportMenuItem.Visibility = _project.WorkType == WorkType.Novel ? Visibility.Visible : Visibility.Collapsed;
+        PublishingNav.Visibility = _project.WorkType == WorkType.Novel ? Visibility.Visible : Visibility.Collapsed;
+        ProjectTitleBox.ToolTip = $"{descriptor.Label}名称";
+        StoryPremiseBox.ToolTip = _project.WorkType switch
+        {
+            WorkType.Screenplay => "故事梗概 / Logline",
+            WorkType.StagePlay => "戏剧梗概",
+            WorkType.Essay => "主题 / 核心观点",
+            _ => "故事核心",
+        };
     }
 
     private void RefreshProjectSwitcher()
@@ -786,11 +967,12 @@ public partial class MainWindow : Window
 
     private void RefreshVolumeSelectors()
     {
+        var workType = WorkTypeCatalog.Get(_project.WorkType);
         var items = _project.Volumes.Select((volume, index) => new VolumeListItem
         {
             Id = volume.Id,
             Title = volume.Title,
-            DisplayText = $"{volume.Title}  ·  {_project.Chapters.Count(chapter => chapter.VolumeId == volume.Id)}章",
+            DisplayText = $"{volume.Title}  ·  {_project.Chapters.Count(chapter => chapter.VolumeId == volume.Id)}{workType.UnitLabelPlural}",
         }).ToList();
 
         VolumeCombo.ItemsSource = null;
@@ -803,6 +985,7 @@ public partial class MainWindow : Window
 
     private void RefreshChapterList()
     {
+        var workType = WorkTypeCatalog.Get(_project.WorkType);
         var items = GetOrderedChapters()
             .Select((chapter, index) => new { Chapter = chapter, Index = index })
             .Where(item => item.Chapter.VolumeId == _project.ActiveVolumeId)
@@ -813,11 +996,14 @@ public partial class MainWindow : Window
                 Title = string.IsNullOrWhiteSpace(item.Chapter.Title) ? "未命名章节" : item.Chapter.Title,
                 Meta = $"{ProofreadingService.CountWords(item.Chapter.Content):N0} 字 · {StatusLabel(item.Chapter.Status)}",
                 StatusBrush = StatusBrush(item.Chapter.Status),
-                Scenes = item.Chapter.Scenes.Select((scene, sceneIndex) => new SceneListItem(
-                    scene,
-                    item.Chapter.Id,
-                    SceneStatusBrush(scene.Status),
-                    sceneIndex < item.Chapter.Scenes.Count - 1)).ToList(),
+                PlanningSceneActionVisibility = WorkTypeCatalog.IsScriptLike(_project.WorkType) ? Visibility.Collapsed : Visibility.Visible,
+                Scenes = WorkTypeCatalog.IsScriptLike(_project.WorkType)
+                    ? []
+                    : item.Chapter.Scenes.Select((scene, sceneIndex) => new SceneListItem(
+                        scene,
+                        item.Chapter.Id,
+                        SceneStatusBrush(scene.Status),
+                        sceneIndex < item.Chapter.Scenes.Count - 1)).ToList(),
             }).ToList();
         ChapterList.ItemsSource = items;
         ChapterList.SelectedItem = items.FirstOrDefault(item => item.Id == _project.ActiveChapterId) ?? items.FirstOrDefault();
@@ -836,6 +1022,7 @@ public partial class MainWindow : Window
         ChapterVolumeCombo.SelectedItem = ChapterVolumeCombo.Items.OfType<VolumeListItem>().FirstOrDefault(item => item.Id == chapter.VolumeId);
         ChapterTitleBox.Text = chapter.Title;
         ChapterBodyBox.Text = chapter.Content;
+        _activeChapterNeedsInitialIndent = string.IsNullOrWhiteSpace(chapter.Content);
         ChapterNoteBox.Text = chapter.Note;
         ResetUndoHistory(ChapterTitleBox);
         ResetUndoHistory(ChapterBodyBox);
@@ -859,15 +1046,22 @@ public partial class MainWindow : Window
 
     private void UpdateChapterContext()
     {
+        var workType = WorkTypeCatalog.Get(_project.WorkType);
         var chapter = _project.ActiveChapter;
         var chapters = GetOrderedChapters();
         var chapterIndex = chapters.IndexOf(chapter);
         var volumeIndex = _project.Volumes.FindIndex(volume => volume.Id == chapter.VolumeId);
         var volume = _project.Volumes[Math.Max(0, volumeIndex)];
-        ChapterKickerText.Text = $"{volume.Title}  ·  第{ToChineseNumber(chapterIndex + 1)}章  /  {StatusLabel(chapter.Status)}";
-        InspectorChapterText.Text = $"{volume.Title} · 第 {chapterIndex + 1} 章";
+        var unitNumber = WorkTypeCatalog.IsScriptLike(_project.WorkType)
+            ? $"第 {chapterIndex + 1} {workType.UnitLabel}"
+            : $"第{ToChineseNumber(chapterIndex + 1)}{workType.UnitLabel}";
+        ChapterKickerText.Text = $"{volume.Title}  ·  {unitNumber}  /  {StatusLabel(chapter.Status)}";
+        InspectorChapterText.Text = $"{volume.Title} · {unitNumber}";
         CollapsedChapterNumberText.Text = (chapterIndex + 1).ToString("00");
-        CollapsedVolumeText.Text = $"卷{volumeIndex + 1:00} · 章";
+        CollapsedVolumeText.Text = $"{workType.ContainerLabel}{volumeIndex + 1:00} · {workType.UnitLabel}";
+        PreviousChapterButton.ToolTip = $"上一{workType.UnitLabel}";
+        NextChapterButton.ToolTip = $"下一{workType.UnitLabel}";
+        DeleteUnitButton.ToolTip = $"删除{workType.UnitLabel}";
         CollapsedStatusDot.Fill = StatusBrush(chapter.Status);
         PreviousChapterButton.IsEnabled = chapterIndex > 0;
         NextChapterButton.IsEnabled = chapterIndex < chapters.Count - 1;
@@ -934,10 +1128,12 @@ public partial class MainWindow : Window
 
     private void RefreshProjectMeta()
     {
+        var workType = WorkTypeCatalog.Get(_project.WorkType);
         var totalWords = _project.Chapters.Sum(chapter => ProofreadingService.CountWords(chapter.Content));
         var completed = _project.Chapters.Count(chapter => chapter.Status == ChapterStatus.Done);
         TotalWordsRun.Text = totalWords.ToString("N0");
         ChapterProgressRun.Text = $"{completed}/{_project.Chapters.Count}";
+        UnitProgressSuffixRun.Text = $" {workType.UnitLabelPlural}完成";
         ProjectProgressBar.Maximum = Math.Max(1, _project.Chapters.Count);
         ProjectProgressBar.Value = completed;
         CollapsedProjectProgressBar.Maximum = Math.Max(1, _project.Chapters.Count);
@@ -953,14 +1149,26 @@ public partial class MainWindow : Window
         var title = string.IsNullOrWhiteSpace(_project.Title) ? "未命名作品" : _project.Title.Trim();
         var author = string.IsNullOrWhiteSpace(profile.Author) ? "未设置作者" : profile.Author;
         var genre = string.IsNullOrWhiteSpace(profile.Genre) ? "未设置题材" : profile.Genre;
-        var status = string.IsNullOrWhiteSpace(profile.SerializationStatus) ? "连载中" : profile.SerializationStatus;
+        var descriptor = WorkTypeCatalog.Get(_project.WorkType);
+        var status = _project.WorkType == WorkType.Novel
+            ? string.IsNullOrWhiteSpace(profile.SerializationStatus) ? "连载中" : profile.SerializationStatus
+            : "创作中";
 
         HomeTitleText.Text = title;
+        HomeTypeLabel.Text = descriptor.Label;
         HomeAuthorText.Text = author;
         HomeGenreText.Text = genre;
         HomeStatusText.Text = status;
-        HomeSynopsisText.Text = string.IsNullOrWhiteSpace(profile.Synopsis) ? "还没有填写小说简介。" : profile.Synopsis;
-        HomePremiseText.Text = string.IsNullOrWhiteSpace(_project.Premise) ? "还没有填写故事核心。" : _project.Premise;
+        HomeSynopsisHeading.Text = descriptor.HomeDescriptionLabel;
+        HomeSynopsisText.Text = string.IsNullOrWhiteSpace(profile.Synopsis) ? $"还没有填写{descriptor.HomeDescriptionLabel}。" : profile.Synopsis;
+        HomePremiseHeading.Text = _project.WorkType switch
+        {
+            WorkType.Screenplay => "故事梗概",
+            WorkType.StagePlay => "戏剧梗概",
+            WorkType.Essay => "主题 / 核心观点",
+            _ => "故事核心",
+        };
+        HomePremiseText.Text = string.IsNullOrWhiteSpace(_project.Premise) ? $"还没有填写{HomePremiseHeading.Text}。" : _project.Premise;
         HomeUpdatedText.Text = $"更新于 {_project.UpdatedAt.ToLocalTime():MM月dd日 HH:mm}";
         HomeStatusDot.Fill = (Brush)FindResource(status switch
         {
@@ -972,7 +1180,7 @@ public partial class MainWindow : Window
 
         HomeCoverTitleText.Text = title;
         HomeCoverTitleText.FontSize = title.Length switch { > 14 => 21, > 9 => 25, _ => 30 };
-        HomeCoverGenreText.Text = string.IsNullOrWhiteSpace(profile.Genre) ? "原创小说" : profile.Genre;
+        HomeCoverGenreText.Text = string.IsNullOrWhiteSpace(profile.Genre) ? descriptor.Label : profile.Genre;
         HomeCoverAuthorText.Text = string.IsNullOrWhiteSpace(profile.Author) ? "作者未署名" : profile.Author;
         var palette = NovelCoverImage.Palette(profile.Genre, title);
         HomeCoverFrame.Background = new SolidColorBrush(palette.Background);
@@ -981,6 +1189,11 @@ public partial class MainWindow : Window
         HomeCoverImage.Source = cover;
         HomeCoverImage.Visibility = cover is null ? Visibility.Collapsed : Visibility.Visible;
         HomeGeneratedCover.Visibility = cover is null ? Visibility.Visible : Visibility.Collapsed;
+
+        HomeUnitCountLabel.Text = descriptor.UnitLabelPlural;
+        HomeContainerCountLabel.Text = $"{descriptor.ContainerLabel}数";
+        HomeCompletedLabel.Text = $"{descriptor.UnitLabelPlural}完成";
+        HomeRecentHeading.Text = descriptor.HomeRecentLabel;
 
         var chapters = GetOrderedChapters();
         var recent = chapters
@@ -999,7 +1212,7 @@ public partial class MainWindow : Window
             })
             .ToList();
         HomeRecentChapterList.ItemsSource = recent;
-        HomeRecentCountText.Text = $"共 {_project.Chapters.Count} 章";
+        HomeRecentCountText.Text = $"共 {_project.Chapters.Count} {descriptor.UnitLabelPlural}";
         var totalWords = _project.Chapters.Sum(chapter => ProofreadingService.CountWords(chapter.Content));
         var completed = _project.Chapters.Count(chapter => chapter.Status == ChapterStatus.Done);
         RefreshHomeStatistics(totalWords, completed);
@@ -1236,7 +1449,7 @@ public partial class MainWindow : Window
         var wasLoading = _isLoading;
         _isLoading = true;
         ChapterOutlineHeading.Text = chapter.Title;
-        ChapterOutlineMetaText.Text = $"{volume} · 结构化章节细纲 · 自动保存";
+        ChapterOutlineMetaText.Text = $"{volume} · 结构化{WorkTypeCatalog.Get(_project.WorkType).UnitLabelPlural}细纲 · 自动保存";
         ChapterOutlineStatusCombo.SelectedIndex = (int)outline.Status;
         ChapterOutlinePurposeBox.Text = outline.Purpose;
         ChapterOutlineSummaryBox.Text = outline.Summary;
@@ -1378,7 +1591,7 @@ public partial class MainWindow : Window
         InspectorResultsHeader.Visibility = _reviewItems.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         InspectorIssueCountText.Text = _reviewItems.Count.ToString();
         CollapsedInspectorIssueCountText.Text = _reviewItems.Count.ToString();
-        ReviewChapterText.Text = $"当前章节 · {chapter.Title}";
+        ReviewChapterText.Text = $"当前{WorkTypeCatalog.Get(_project.WorkType).UnitLabel} · {chapter.Title}";
 
         var filter = (ReviewFilterCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "All";
         var filteredItems = _reviewItems.Where(item => filter switch
@@ -1457,13 +1670,34 @@ public partial class MainWindow : Window
         _saveTimer.Start();
     }
 
+    private async Task SaveLibraryNowAsync()
+    {
+        if (_isLoading || _isManualSaveInProgress || _isRestoringLibrary) return;
+        _isManualSaveInProgress = true;
+        _saveTimer.Stop();
+        try
+        {
+            await _storage.SaveLibraryAsync(_library);
+            SetStatus(_saveTimer.IsEnabled ? "保存中" : "已保存", _saveTimer.IsEnabled ? "AmberBrush" : "TealBrush");
+        }
+        catch (Exception error)
+        {
+            SetStatus("保存失败", "AccentBrush");
+            MessageBox.Show(this, $"保存项目失败：{error.Message}", "砚台", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _isManualSaveInProgress = false;
+        }
+    }
+
     private async void SaveTimer_Tick(object? sender, EventArgs e)
     {
         _saveTimer.Stop();
         try
         {
             await _storage.SaveLibraryAsync(_library);
-            SetStatus("已保存", "TealBrush");
+            SetStatus(_saveTimer.IsEnabled ? "保存中" : "已保存", _saveTimer.IsEnabled ? "AmberBrush" : "TealBrush");
             try
             {
                 var backup = await _backupService.CreateAsync(_library, "auto");
@@ -1495,6 +1729,13 @@ public partial class MainWindow : Window
             MessageBox.Show(this, $"无法创建操作前的安全版本：{error.Message}", "砚台", MessageBoxButton.OK, MessageBoxImage.Error);
             return false;
         }
+    }
+
+    private bool EnsureActiveProject(LibraryDocument library, ProjectDocument project, string action)
+    {
+        if (ReferenceEquals(_library, library) && ReferenceEquals(_project, project)) return true;
+        SetStatus($"作品或书库已切换，已取消{action}。", "AmberBrush");
+        return false;
     }
 
     private void SetStatus(string text, string brushResource)
@@ -1560,8 +1801,11 @@ public partial class MainWindow : Window
     {
         if (_isLoading || ProjectSwitcher.SelectedItem is not ProjectDocument selected || selected.Id == _project.Id) return;
         _saveTimer.Stop();
+        var wasPublishingCenterOpen = _isPublishingCenterOpen;
+        ClosePublishingCenterPanel();
         _library.ActiveProjectId = selected.Id;
         _project = selected;
+        if (wasPublishingCenterOpen) HomeNav.IsChecked = true;
         ClearReviewStatus();
         RefreshAll();
         ScheduleSave();
@@ -1587,16 +1831,96 @@ public partial class MainWindow : Window
 
     private void OpenPublishingCenter_Click(object sender, RoutedEventArgs e)
     {
+        if (PublishingNav.IsChecked != true)
+        {
+            PublishingNav.IsChecked = true;
+            return;
+        }
+
+        OpenPublishingCenterPanel();
+    }
+
+    private void OpenPublishingCenterPanel()
+    {
+        if (_isPublishingCenterOpen) return;
+
         try
         {
-            var dialog = new PublishingCenterWindow(_project, _publishingStateStore) { Owner = this };
-            dialog.ShowDialog();
+            if (!_preservePublishingReturnView)
+                _publishingReturnView = HomePanel.Visibility == Visibility.Visible ? "Home"
+                    : OutlinePanel.Visibility == Visibility.Visible ? "Outline"
+                    : ReviewPanel.Visibility == Visibility.Visible ? "Review"
+                    : PlanningPanel.Visibility == Visibility.Visible ? "Planning"
+                    : "Write";
+            _preservePublishingReturnView = false;
+            _isPublishingCenterOpen = true;
+            UpdatePublishingButtonVisibility();
+            if (_isToolsDrawerOpen) CloseWorkspaceTools(animated: false);
+            if (_isInspirationDrawerOpen) CloseInspirationDrawer(animated: false);
+            CloseNewProjectPanel();
+
+            HomePanel.Visibility = Visibility.Collapsed;
+            WritePanel.Visibility = Visibility.Collapsed;
+            OutlinePanel.Visibility = Visibility.Collapsed;
+            ReviewPanel.Visibility = Visibility.Collapsed;
+            PlanningPanel.Visibility = Visibility.Collapsed;
+            SidebarHost.Visibility = Visibility.Collapsed;
+            InspectorHost.Visibility = Visibility.Collapsed;
+
+            var view = new PublishingCenterView(_project, _publishingStateStore);
+            view.BackRequested += PublishingCenterView_BackRequested;
+            PublishingCenterHost.Content = view;
+            PublishingCenterPanel.Visibility = Visibility.Visible;
+            ApplySidebarState();
+            ApplyInspectorState();
+            AnimateEntrance(PublishingCenterPanel, 8);
         }
         catch (Exception error)
         {
+            _isPublishingCenterOpen = false;
+            PublishingCenterHost.Content = null;
+            PublishingCenterPanel.Visibility = Visibility.Collapsed;
+            UpdatePublishingButtonVisibility();
             SetStatus($"无法打开发布中心：{error.Message}", "AccentBrush");
         }
     }
+
+    private void PublishingCenterView_BackRequested(object? sender, EventArgs e)
+    {
+        var returnView = _publishingReturnView;
+        ClosePublishingCenterPanel();
+        switch (returnView)
+        {
+            case "Outline": OutlineNav.IsChecked = true; break;
+            case "Review": ReviewNav.IsChecked = true; break;
+            case "Planning": PlanningNav.IsChecked = true; break;
+            case "Write": WriteNav.IsChecked = true; break;
+            default: HomeNav.IsChecked = true; break;
+        }
+    }
+
+    private void ClosePublishingCenterPanel()
+    {
+        if (!_isPublishingCenterOpen)
+        {
+            UpdatePublishingButtonVisibility();
+            return;
+        }
+        if (PublishingCenterHost.Content is PublishingCenterView view)
+        {
+            view.BackRequested -= PublishingCenterView_BackRequested;
+            view.CancelBackgroundWork();
+        }
+        PublishingCenterHost.Content = null;
+        PublishingCenterPanel.Visibility = Visibility.Collapsed;
+        _isPublishingCenterOpen = false;
+        UpdatePublishingButtonVisibility();
+    }
+
+    private void UpdatePublishingButtonVisibility() =>
+        PublishingButton.Visibility = _project.WorkType == WorkType.Novel && !_isPublishingCenterOpen
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     private void VolumeMenuButton_Click(object sender, RoutedEventArgs e)
     {
@@ -1621,14 +1945,18 @@ public partial class MainWindow : Window
 
     private void NewVolume_Click(object sender, RoutedEventArgs e)
     {
-        var suggestedName = $"第{ToChineseNumber(_project.Volumes.Count + 1)}卷";
-        var dialog = new VolumeNameWindow("新建分卷", "创建分卷", suggestedName) { Owner = this };
+        var descriptor = WorkTypeCatalog.Get(_project.WorkType);
+        var suggestedName = WorkTypeCatalog.IsScriptLike(_project.WorkType)
+            ? $"第{ToChineseNumber(_project.Volumes.Count + 1)}幕"
+            : $"第{ToChineseNumber(_project.Volumes.Count + 1)}{descriptor.ContainerLabel}";
+        var dialog = new VolumeNameWindow($"新建{descriptor.ContainerLabel}", $"创建{descriptor.ContainerLabel}", suggestedName) { Owner = this };
         if (dialog.ShowDialog() != true) return;
 
         var volume = new Volume { Title = dialog.ResultName };
         var chapter = new Chapter
         {
-            Title = $"第{ToChineseNumber(_project.Chapters.Count + 1)}章",
+            Title = WorkTypeCatalog.NewUnitTitle(_project.WorkType, _project.Chapters.Count + 1),
+            Content = _project.WorkType == WorkType.Screenplay ? "INT. 【地点】 - DAY\r\n\r\n" : string.Empty,
             VolumeId = volume.Id,
         };
         _project.Volumes.Add(volume);
@@ -1639,7 +1967,7 @@ public partial class MainWindow : Window
         ShowWriteView();
         ChapterTitleBox.Focus();
         ChapterTitleBox.SelectAll();
-        SetStatus("已创建分卷", "TealBrush");
+        SetStatus($"已创建{descriptor.ContainerLabel}", "TealBrush");
         ScheduleSave();
     }
 
@@ -1657,26 +1985,45 @@ public partial class MainWindow : Window
 
     private async void DeleteVolume_Click(object sender, RoutedEventArgs e)
     {
-        if (_project.Volumes.Count <= 1)
+        var library = _library;
+        var project = _project;
+        if (project.Volumes.Count <= 1)
         {
             SetStatus("作品至少需要保留一个分卷", "AccentBrush");
             return;
         }
 
-        var volume = _project.ActiveVolume;
-        var volumeIndex = _project.Volumes.IndexOf(volume);
-        var targetVolume = volumeIndex > 0 ? _project.Volumes[volumeIndex - 1] : _project.Volumes[volumeIndex + 1];
+        var volume = project.ActiveVolume;
+        var volumeIndex = project.Volumes.IndexOf(volume);
+        var targetVolume = volumeIndex > 0 ? project.Volumes[volumeIndex - 1] : project.Volumes[volumeIndex + 1];
         var chapters = GetOrderedChapters();
         var movedChapters = chapters.Where(chapter => chapter.VolumeId == volume.Id).ToList();
+        var confirmedChapterIds = movedChapters.Select(chapter => chapter.Id).ToHashSet(StringComparer.Ordinal);
         if (MessageBox.Show(this,
                 $"删除“{volume.Title}”后，其中 {movedChapters.Count} 个章节将移入“{targetVolume.Title}”，正文和审校记录都会保留。是否继续？",
                 "删除分卷", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         if (!await CreateSafetyBackupAsync("before-delete-volume")) return;
 
+        if (!EnsureActiveProject(library, project, "删除分卷")) return;
+        if (project.Volumes.Count <= 1 || !project.Volumes.Contains(volume) || !project.Volumes.Contains(targetVolume))
+        {
+            SetStatus("分卷列表已变化，删除已取消，请重新操作。", "AmberBrush");
+            return;
+        }
+
+        chapters = GetOrderedChapters();
+        movedChapters = chapters.Where(chapter => chapter.VolumeId == volume.Id).ToList();
+        var currentChapterIds = movedChapters.Select(chapter => chapter.Id).ToHashSet(StringComparer.Ordinal);
+        if (!confirmedChapterIds.SetEquals(currentChapterIds)
+            && MessageBox.Show(this,
+                $"安全备份期间分卷内容发生了变化。现在有 {movedChapters.Count} 个章节将移入“{targetVolume.Title}”，是否继续？",
+                "确认删除分卷", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
         foreach (var chapter in movedChapters) chapter.VolumeId = targetVolume.Id;
-        _project.Volumes.Remove(volume);
-        _project.Chapters = chapters;
-        _project.ActiveVolumeId = targetVolume.Id;
+        project.Volumes.Remove(volume);
+        project.Chapters = chapters;
+        project.ActiveVolumeId = targetVolume.Id;
         RefreshWritingWorkspace();
         SetStatus($"章节已移入“{targetVolume.Title}”", "TealBrush");
         ScheduleSave();
@@ -1684,33 +2031,159 @@ public partial class MainWindow : Window
 
     private void NewProject_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new NewProjectWindow { Owner = this };
-        if (dialog.ShowDialog() != true || dialog.Result is null) return;
+        OpenNewProjectPanel();
+    }
 
-        _library.Projects.Add(dialog.Result);
-        _library.ActiveProjectId = dialog.Result.Id;
-        _project = dialog.Result;
+    private void OpenNewProjectPanel()
+    {
+        if (_isNewProjectPanelOpen) return;
+
+        _newProjectReturnView = _isPublishingCenterOpen ? "Publishing"
+            : HomePanel.Visibility == Visibility.Visible ? "Home"
+            : OutlinePanel.Visibility == Visibility.Visible ? "Outline"
+            : ReviewPanel.Visibility == Visibility.Visible ? "Review"
+            : PlanningPanel.Visibility == Visibility.Visible ? "Planning"
+            : "Write";
+        _isNewProjectPanelOpen = true;
+        ClosePublishingCenterPanel();
+        if (_isToolsDrawerOpen) CloseWorkspaceTools(animated: false);
+        if (_isInspirationDrawerOpen) CloseInspirationDrawer(animated: false);
+
+        HomePanel.Visibility = Visibility.Collapsed;
+        WritePanel.Visibility = Visibility.Collapsed;
+        OutlinePanel.Visibility = Visibility.Collapsed;
+        ReviewPanel.Visibility = Visibility.Collapsed;
+        PlanningPanel.Visibility = Visibility.Collapsed;
+        SidebarHost.Visibility = Visibility.Collapsed;
+        InspectorHost.Visibility = Visibility.Collapsed;
+        NewProjectPanel.Visibility = Visibility.Visible;
+        ApplySidebarState();
+        ApplyInspectorState();
+        InlineNewProjectForm.Prepare(_project.WorkType);
+        AnimateEntrance(NewProjectPanel, 10);
+    }
+
+    private void CloseNewProjectPanel()
+    {
+        if (!_isNewProjectPanelOpen) return;
+        _isNewProjectPanelOpen = false;
+        NewProjectPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void CancelNewProjectPanel()
+    {
+        var returnView = _newProjectReturnView;
+        CloseNewProjectPanel();
+        switch (returnView)
+        {
+            case "Outline": ShowOutlineView(); break;
+            case "Review": ShowReviewView(); break;
+            case "Planning": ShowPlanningView(); break;
+            case "Publishing":
+                _preservePublishingReturnView = true;
+                OpenPublishingCenterPanel();
+                break;
+            case "Write": ShowWriteView(); break;
+            default: ShowHomeView(); break;
+        }
+    }
+
+    private void InlineNewProjectForm_Cancelled(object? sender, EventArgs e) => CancelNewProjectPanel();
+
+    private void InlineNewProjectForm_ProjectCreated(object? sender, ProjectDocument project)
+    {
+        _library.Projects.Add(project);
+        _library.ActiveProjectId = project.Id;
+        _project = project;
         ClearReviewStatus();
+        CloseNewProjectPanel();
+        _newProjectReturnView = "Home";
+        _preservePublishingReturnView = false;
         RefreshAll();
         ShowWriteView();
         ScheduleSave();
         ProjectTitleBox.Focus();
     }
 
+    private void ScreenplayFormatButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.PlacementTarget = button;
+        menu.IsOpen = true;
+    }
+
+    private void InsertScreenplayBlock_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string text }) return;
+        ChapterBodyBox.Focus();
+        var start = ChapterBodyBox.SelectionStart;
+        var length = ChapterBodyBox.SelectionLength;
+        var before = ChapterBodyBox.Text;
+        var prefix = start > 0 && before[start - 1] != '\n' ? Environment.NewLine : string.Empty;
+        var insertion = prefix + text.Replace("\n", Environment.NewLine, StringComparison.Ordinal);
+        ChapterBodyBox.BeginChange();
+        try
+        {
+            ChapterBodyBox.Select(start, length);
+            ChapterBodyBox.SelectedText = insertion;
+            var caret = start + insertion.Length;
+            if (text.StartsWith("人物名", StringComparison.Ordinal)) caret -= Environment.NewLine.Length;
+            ChapterBodyBox.Select(Math.Clamp(caret, 0, ChapterBodyBox.Text.Length), 0);
+        }
+        finally
+        {
+            ChapterBodyBox.EndChange();
+        }
+        ScheduleSave();
+    }
+
+    private void ExportFountain_Click(object sender, RoutedEventArgs e)
+    {
+        if (!WorkTypeCatalog.IsScriptLike(_project.WorkType)) return;
+        var dialog = new SaveFileDialog
+        {
+            Title = "导出 Fountain 剧本",
+            FileName = SafeFileName(_project.Title),
+            DefaultExt = ".fountain",
+            Filter = "Fountain 剧本 (*.fountain)|*.fountain|纯文本文件 (*.txt)|*.txt",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            File.WriteAllText(dialog.FileName, FountainExportService.Build(_project), new System.Text.UTF8Encoding(false));
+            SetStatus("Fountain 剧本已导出", "TealBrush");
+        }
+        catch (Exception error)
+        {
+            SetStatus($"导出失败：{error.Message}", "AccentBrush");
+            MessageBox.Show(this, $"无法导出 Fountain 剧本：{error.Message}", "砚台", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private async void DeleteProject_Click(object sender, RoutedEventArgs e)
     {
-        if (_library.Projects.Count <= 1)
+        var library = _library;
+        var project = _project;
+        if (library.Projects.Count <= 1)
         {
             SetStatus("书库至少需要保留一部小说", "AccentBrush");
             return;
         }
-        if (MessageBox.Show(this, $"确定删除《{_project.Title}》吗？此操作无法撤销。", "删除小说", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, $"确定删除《{project.Title}》吗？此操作无法撤销。", "删除小说", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         if (!await CreateSafetyBackupAsync("before-delete-project")) return;
 
-        var index = _library.Projects.IndexOf(_project);
-        _library.Projects.Remove(_project);
-        _project = _library.Projects[Math.Min(index, _library.Projects.Count - 1)];
-        _library.ActiveProjectId = _project.Id;
+        if (!EnsureActiveProject(library, project, "删除作品")) return;
+        if (library.Projects.Count <= 1 || !library.Projects.Contains(project))
+        {
+            SetStatus("书库内容已变化，删除已取消，请重新操作。", "AmberBrush");
+            return;
+        }
+
+        var index = library.Projects.IndexOf(project);
+        library.Projects.Remove(project);
+        _project = library.Projects[Math.Min(index, library.Projects.Count - 1)];
+        library.ActiveProjectId = _project.Id;
         ClearReviewStatus();
         RefreshAll();
         ShowWriteView();
@@ -1730,9 +2203,10 @@ public partial class MainWindow : Window
         if (_isLoading || _isApplyingTypoBatch || _project.Chapters.Count == 0) return;
         var chapter = _project.ActiveChapter;
         var previousContent = chapter.Content;
+        var currentContent = ChapterBodyBox.Text;
         var today = DateOnly.FromDateTime(DateTime.Now);
         var previousWritingSummary = WritingStatisticsService.GetSummary(_library.WritingStatistics, today);
-        chapter.Content = ChapterBodyBox.Text;
+        chapter.Content = currentContent;
         var wordsAdded = WritingStatisticsService.RecordEdit(
             _library.WritingStatistics,
             _project.Id,
@@ -1767,6 +2241,21 @@ public partial class MainWindow : Window
         }
     }
 
+    private static int FindFirstUnindentedParagraphStart(string content)
+    {
+        var firstContentIndex = 0;
+        while (firstContentIndex < content.Length && char.IsWhiteSpace(content[firstContentIndex]))
+            firstContentIndex++;
+        if (firstContentIndex >= content.Length) return -1;
+
+        if (firstContentIndex == 0) return 0;
+        var previousLineBreak = Math.Max(
+            content.LastIndexOf('\n', firstContentIndex - 1),
+            content.LastIndexOf('\r', firstContentIndex - 1));
+        var lineStart = previousLineBreak + 1;
+        return lineStart == firstContentIndex ? lineStart : -1;
+    }
+
     private void ChapterBodyBox_ScrollChanged(object sender, ScrollChangedEventArgs e) =>
         _chapterAnnotationAdorner?.InvalidateVisual();
 
@@ -1799,7 +2288,9 @@ public partial class MainWindow : Window
     {
         if (_isLoading) return;
         _project.Premise = StoryPremiseBox.Text;
-        HomePremiseText.Text = string.IsNullOrWhiteSpace(_project.Premise) ? "还没有填写故事核心。" : _project.Premise;
+        HomePremiseText.Text = string.IsNullOrWhiteSpace(_project.Premise)
+            ? $"还没有填写{HomePremiseHeading.Text}。"
+            : _project.Premise;
         ScheduleSave();
     }
 
@@ -1878,9 +2369,11 @@ public partial class MainWindow : Window
 
     private void AddChapter_Click(object sender, RoutedEventArgs e)
     {
+        var descriptor = WorkTypeCatalog.Get(_project.WorkType);
         var chapter = new Chapter
         {
-            Title = $"第{ToChineseNumber(_project.Chapters.Count + 1)}章",
+            Title = WorkTypeCatalog.NewUnitTitle(_project.WorkType, _project.Chapters.Count + 1),
+            Content = _project.WorkType == WorkType.Screenplay ? "INT. 【地点】 - DAY\r\n\r\n" : string.Empty,
             VolumeId = _project.ActiveVolumeId,
         };
         var lastVolumeChapterIndex = _project.Chapters.FindLastIndex(item => item.VolumeId == _project.ActiveVolumeId);
@@ -1939,13 +2432,13 @@ public partial class MainWindow : Window
         ScheduleSave();
     }
 
-    private void MoveSceneUp_Click(object sender, RoutedEventArgs e) => MoveScene((sender as Button)?.Tag?.ToString(), -1);
+    private void MoveSceneUp_Click(object sender, RoutedEventArgs e) => MoveScene((sender as FrameworkElement)?.Tag?.ToString(), -1);
 
-    private void MoveSceneDown_Click(object sender, RoutedEventArgs e) => MoveScene((sender as Button)?.Tag?.ToString(), 1);
+    private void MoveSceneDown_Click(object sender, RoutedEventArgs e) => MoveScene((sender as FrameworkElement)?.Tag?.ToString(), 1);
 
     private void DuplicateScene_Click(object sender, RoutedEventArgs e)
     {
-        if (ScenePlanningService.Duplicate(_project, (sender as Button)?.Tag?.ToString() ?? string.Empty) is null) return;
+        if (ScenePlanningService.Duplicate(_project, (sender as FrameworkElement)?.Tag?.ToString() ?? string.Empty) is null) return;
         RefreshChapterList();
         SetStatus("场景副本已创建", "TealBrush");
         ScheduleSave();
@@ -1978,15 +2471,27 @@ public partial class MainWindow : Window
 
     private async void MergeSceneWithNext_Click(object sender, RoutedEventArgs e)
     {
+        var library = _library;
+        var project = _project;
         var sceneId = (sender as MenuItem)?.Tag?.ToString();
-        var source = ScenePlanningService.Find(_project, sceneId);
+        var source = ScenePlanningService.Find(project, sceneId);
         if (source is null || source.Value.Index >= source.Value.Chapter.Scenes.Count - 1) return;
         var next = source.Value.Chapter.Scenes[source.Value.Index + 1];
+        var confirmedNextSceneId = next.Id;
         if (MessageBox.Show(this,
                 $"将“{next.Title}”合并到“{source.Value.Scene.Title}”吗？第二个场景会移除，其资料会合入前一个场景。",
                 "合并场景", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         if (!await CreateSafetyBackupAsync("before-merge-scenes")) return;
-        if (ScenePlanningService.MergeWithNext(_project, source.Value.Scene.Id) is null) return;
+        if (!EnsureActiveProject(library, project, "合并场景")) return;
+        var currentSource = ScenePlanningService.Find(project, source.Value.Scene.Id);
+        if (currentSource is null || currentSource.Value.Index >= currentSource.Value.Chapter.Scenes.Count - 1) return;
+        var currentNext = currentSource.Value.Chapter.Scenes[currentSource.Value.Index + 1];
+        if (!string.Equals(currentNext.Id, confirmedNextSceneId, StringComparison.Ordinal)
+            && MessageBox.Show(this,
+                $"安全备份期间场景顺序发生了变化。现在将把“{currentNext.Title}”合并到“{currentSource.Value.Scene.Title}”，是否继续？",
+                "确认合并场景", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+        if (ScenePlanningService.MergeWithNext(project, source.Value.Scene.Id) is null) return;
         RefreshChapterList();
         SetStatus("两个场景已合并，操作前版本已保留", "TealBrush");
         ScheduleSave();
@@ -2053,8 +2558,10 @@ public partial class MainWindow : Window
 
     private async void DeleteChapter_Click(object sender, RoutedEventArgs e)
     {
-        var chapter = _project.ActiveChapter;
-        if (_project.Chapters.Count <= 1)
+        var library = _library;
+        var project = _project;
+        var chapter = project.ActiveChapter;
+        if (project.Chapters.Count <= 1)
         {
             SetStatus("作品至少需要保留一个章节", "AccentBrush");
             return;
@@ -2062,8 +2569,15 @@ public partial class MainWindow : Window
         if (MessageBox.Show(this, $"将“{chapter.Title}”移入回收站吗？之后可以恢复。", "删除章节", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         if (!await CreateSafetyBackupAsync("before-delete-chapter")) return;
 
-        RecycleBinService.MoveChapter(_project, chapter.Id);
-        _reviewUndoHistory.Forget(_project.Id, chapter.Id);
+        if (!EnsureActiveProject(library, project, "删除章节")) return;
+        if (project.Chapters.Count <= 1 || !project.Chapters.Contains(chapter))
+        {
+            SetStatus("章节列表已变化，删除已取消，请重新操作。", "AmberBrush");
+            return;
+        }
+
+        RecycleBinService.MoveChapter(project, chapter.Id);
+        _reviewUndoHistory.Forget(project.Id, chapter.Id);
         RefreshWritingWorkspace();
         RefreshRecycleList();
         SetStatus("章节已移入回收站", "TealBrush");
@@ -2079,6 +2593,7 @@ public partial class MainWindow : Window
             case "Outline": ShowOutlineView(); break;
             case "Review": ShowReviewView(); break;
             case "Planning": ShowPlanningView(); break;
+            case "Publishing": OpenPublishingCenterPanel(); break;
             default: ShowWriteView(); break;
         }
     }
@@ -2091,6 +2606,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        ClosePublishingCenterPanel();
+        CloseNewProjectPanel();
         var shouldAnimate = HomePanel.Visibility != Visibility.Visible;
         HomePanel.Visibility = Visibility.Visible;
         WritePanel.Visibility = Visibility.Collapsed;
@@ -2111,6 +2628,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        ClosePublishingCenterPanel();
+        CloseNewProjectPanel();
         var shouldAnimate = WritePanel.Visibility != Visibility.Visible;
         HomePanel.Visibility = Visibility.Collapsed;
         WritePanel.Visibility = Visibility.Visible;
@@ -2128,6 +2647,8 @@ public partial class MainWindow : Window
 
     private void ShowOutlineView()
     {
+        ClosePublishingCenterPanel();
+        CloseNewProjectPanel();
         var shouldAnimate = OutlinePanel.Visibility != Visibility.Visible;
         HomePanel.Visibility = Visibility.Collapsed;
         WritePanel.Visibility = Visibility.Collapsed;
@@ -2142,6 +2663,8 @@ public partial class MainWindow : Window
 
     private void ShowReviewView()
     {
+        ClosePublishingCenterPanel();
+        CloseNewProjectPanel();
         var shouldAnimate = ReviewPanel.Visibility != Visibility.Visible;
         HomePanel.Visibility = Visibility.Collapsed;
         WritePanel.Visibility = Visibility.Collapsed;
@@ -2156,6 +2679,8 @@ public partial class MainWindow : Window
 
     private void ShowPlanningView()
     {
+        ClosePublishingCenterPanel();
+        CloseNewProjectPanel();
         var shouldAnimate = PlanningPanel.Visibility != Visibility.Visible;
         HomePanel.Visibility = Visibility.Collapsed;
         WritePanel.Visibility = Visibility.Collapsed;
@@ -2175,6 +2700,17 @@ public partial class MainWindow : Window
         {
             ChapterBodyBox.Focus();
             ChapterBodyBox.CaretIndex = ChapterBodyBox.Text.Length;
+        }, DispatcherPriority.Input);
+    }
+
+    private void HomeAllChapters_Click(object sender, RoutedEventArgs e)
+    {
+        ShowWriteView();
+        Dispatcher.BeginInvoke(() =>
+        {
+            ChapterList.Focus();
+            if (ChapterList.SelectedItem is not null)
+                ChapterList.ScrollIntoView(ChapterList.SelectedItem);
         }, DispatcherPriority.Input);
     }
 
@@ -2199,7 +2735,7 @@ public partial class MainWindow : Window
 
     private void EditNovelProfile_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new NovelProfileWindow(_project) { Owner = this };
+        var dialog = new NovelProfileWindow(_project, WorkTypeCatalog.Get(_project.WorkType)) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.ResultProfile is null) return;
         _project.Title = dialog.ResultTitle;
         _project.Profile = dialog.ResultProfile;
@@ -2411,11 +2947,12 @@ public partial class MainWindow : Window
         };
         slide.Completed += (_, _) =>
         {
+            if (_isInspirationDrawerOpen) return;
             InspirationDrawer.BeginAnimation(OpacityProperty, null);
             transform.BeginAnimation(TranslateTransform.XProperty, null);
             InspirationDrawer.Visibility = Visibility.Collapsed;
             InspirationDrawer.Opacity = 0;
-            transform.X = 470;
+            transform.X = 476;
         };
         InspirationDrawer.BeginAnimation(OpacityProperty, new DoubleAnimation(InspirationDrawer.Opacity, 0, TimeSpan.FromMilliseconds(145))
         {
@@ -2869,11 +3406,12 @@ public partial class MainWindow : Window
         var slide = new DoubleAnimation(transform.X, 42, TimeSpan.FromMilliseconds(190)) { EasingFunction = easing, FillBehavior = FillBehavior.Stop };
         slide.Completed += (_, _) =>
         {
+            if (_isToolsDrawerOpen) return;
             WorkspaceToolsDrawer.BeginAnimation(OpacityProperty, null);
             transform.BeginAnimation(TranslateTransform.XProperty, null);
             WorkspaceToolsDrawer.Visibility = Visibility.Collapsed;
             WorkspaceToolsDrawer.Opacity = 0;
-            transform.X = 430;
+            transform.X = 460;
         };
         WorkspaceToolsDrawer.BeginAnimation(OpacityProperty, new DoubleAnimation(WorkspaceToolsDrawer.Opacity, 0, TimeSpan.FromMilliseconds(150)) { EasingFunction = easing, FillBehavior = FillBehavior.Stop });
         transform.BeginAnimation(TranslateTransform.XProperty, slide);
@@ -3598,14 +4136,18 @@ public partial class MainWindow : Window
 
     private async void ReplaceAll_Click(object sender, RoutedEventArgs e)
     {
+        var library = _library;
+        var project = _project;
         var query = SearchQueryBox.Text;
+        var replacement = ReplaceTextBox.Text;
+        var caseSensitive = CaseSensitiveCheckBox.IsChecked == true;
         if (string.IsNullOrEmpty(query))
         {
             SetToolsStatus("请先输入要替换的内容。", "AccentBrush");
             return;
         }
 
-        var matches = ProjectSearchService.Search(_project, query, CaseSensitiveCheckBox.IsChecked == true);
+        var matches = ProjectSearchService.Search(project, query, caseSensitive);
         if (matches.Count == 0)
         {
             SetToolsStatus("当前作品中没有可替换的内容。", "AmberBrush");
@@ -3615,10 +4157,18 @@ public partial class MainWindow : Window
                 "全书替换", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         if (!await CreateSafetyBackupAsync("before-replace")) return;
 
-        var result = ProjectSearchService.ReplaceAll(_project, query, ReplaceTextBox.Text, CaseSensitiveCheckBox.IsChecked == true);
+        if (!EnsureActiveProject(library, project, "全书替换")) return;
+        var currentMatchCount = ProjectSearchService.Search(project, query, caseSensitive).Count;
+        if (currentMatchCount != matches.Count
+            && MessageBox.Show(this,
+                $"安全备份期间作品内容发生了变化。现在有 {currentMatchCount} 处匹配“{query}”，是否按当前内容继续替换？",
+                "确认全书替换", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var result = ProjectSearchService.ReplaceAll(project, query, replacement, caseSensitive);
         _reviewUndoHistory.Clear();
         RefreshAll();
-        await _storage.SaveLibraryAsync(_library);
+        await _storage.SaveLibraryAsync(library);
         RunProjectSearch();
         SetStatus("全书替换已保存", "TealBrush");
         SetToolsStatus($"已替换 {result.ReplacementCount} 处，受影响章节的旧审校定位已清除。", "TealBrush");
@@ -3716,9 +4266,17 @@ public partial class MainWindow : Window
         if (MessageBox.Show(this, $"恢复到 {selected.Title} 吗？\n\n当前书库会先保存为新的安全版本。",
                 "恢复书库版本", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
 
+        var restartAutoReview = _autoReviewTimer.IsEnabled;
+        var restartWritingDate = _writingDateTimer.IsEnabled;
+        _saveTimer.Stop();
+        _autoReviewTimer.Stop();
+        _writingDateTimer.Stop();
+        _isRestoringLibrary = true;
+        SetStatus("正在恢复历史版本…", "AmberBrush");
+        Mouse.OverrideCursor = Cursors.Wait;
+        IsEnabled = false;
         try
         {
-            _saveTimer.Stop();
             await _storage.SaveLibraryAsync(_library);
             _library = await _backupService.RestoreWithSafetyBackupAsync(
                 selected.Info,
@@ -3734,6 +4292,14 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             SetToolsStatus($"恢复失败：{error.Message}", "AccentBrush");
+        }
+        finally
+        {
+            _isRestoringLibrary = false;
+            IsEnabled = true;
+            Mouse.OverrideCursor = null;
+            if (restartAutoReview) ConfigureAutoReviewTimer();
+            if (restartWritingDate) _writingDateTimer.Start();
         }
     }
 
@@ -3787,12 +4353,21 @@ public partial class MainWindow : Window
     private async void RestoreChapter_Click(object sender, RoutedEventArgs e)
     {
         if (RecycleList.SelectedItem is not DeletedChapterListItem selected) return;
+        var library = _library;
+        var project = _project;
         if (!await CreateSafetyBackupAsync("before-restore-chapter")) return;
-        var chapter = RecycleBinService.RestoreChapter(_project, selected.Entry.Id);
+        if (!EnsureActiveProject(library, project, "恢复章节")) return;
+        if (!project.DeletedChapters.Contains(selected.Entry))
+        {
+            SetToolsStatus("回收站内容已变化，恢复已取消，请重新选择。", "AmberBrush");
+            return;
+        }
+
+        var chapter = RecycleBinService.RestoreChapter(project, selected.Entry.Id);
         RefreshWritingWorkspace();
         RefreshRecycleList();
-        await _storage.SaveLibraryAsync(_library);
-        ShowWriteView();
+        await _storage.SaveLibraryAsync(library);
+        if (ReferenceEquals(_library, library) && ReferenceEquals(_project, project)) ShowWriteView();
         SetStatus("章节已恢复", "TealBrush");
         SetToolsStatus($"“{chapter.Title}”已恢复到作品中。", "TealBrush");
     }
@@ -3800,24 +4375,44 @@ public partial class MainWindow : Window
     private async void DeleteForever_Click(object sender, RoutedEventArgs e)
     {
         if (RecycleList.SelectedItem is not DeletedChapterListItem selected) return;
+        var library = _library;
+        var project = _project;
         if (MessageBox.Show(this, $"永久删除“{selected.Title}”吗？此操作只能通过历史版本恢复。",
                 "永久删除章节", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         if (!await CreateSafetyBackupAsync("before-purge-chapter")) return;
-        RecycleBinService.DeletePermanently(_project, selected.Entry.Id);
-        await _storage.SaveLibraryAsync(_library);
-        RefreshRecycleList();
+        if (!EnsureActiveProject(library, project, "永久删除章节")) return;
+        if (!project.DeletedChapters.Contains(selected.Entry))
+        {
+            SetToolsStatus("回收站内容已变化，永久删除已取消，请重新选择。", "AmberBrush");
+            return;
+        }
+
+        RecycleBinService.DeletePermanently(project, selected.Entry.Id);
+        await _storage.SaveLibraryAsync(library);
+        if (ReferenceEquals(_library, library) && ReferenceEquals(_project, project)) RefreshRecycleList();
         SetToolsStatus("章节已永久删除，操作前版本仍可用于恢复。", "AmberBrush");
     }
 
     private async void EmptyRecycle_Click(object sender, RoutedEventArgs e)
     {
-        if (_project.DeletedChapters.Count == 0) return;
-        if (MessageBox.Show(this, $"永久删除回收站中的 {_project.DeletedChapters.Count} 个章节吗？\n\n操作前会创建安全版本。",
+        var library = _library;
+        var project = _project;
+        if (project.DeletedChapters.Count == 0) return;
+        var confirmedEntryIds = project.DeletedChapters.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        if (MessageBox.Show(this, $"永久删除回收站中的 {project.DeletedChapters.Count} 个章节吗？\n\n操作前会创建安全版本。",
                 "清空回收站", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         if (!await CreateSafetyBackupAsync("before-empty-recycle")) return;
-        var count = RecycleBinService.Empty(_project);
-        await _storage.SaveLibraryAsync(_library);
-        RefreshRecycleList();
+        if (!EnsureActiveProject(library, project, "清空回收站")) return;
+        var currentEntryIds = project.DeletedChapters.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        if (!confirmedEntryIds.SetEquals(currentEntryIds)
+            && MessageBox.Show(this,
+                $"安全备份期间回收站内容发生了变化。现在有 {project.DeletedChapters.Count} 个章节将被永久删除，是否继续？",
+                "确认清空回收站", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var count = RecycleBinService.Empty(project);
+        await _storage.SaveLibraryAsync(library);
+        if (ReferenceEquals(_library, library) && ReferenceEquals(_project, project)) RefreshRecycleList();
         SetToolsStatus($"已清空 {count} 个章节，仍可从历史版本恢复。", "AmberBrush");
     }
 
@@ -3917,7 +4512,7 @@ public partial class MainWindow : Window
 
     private void ApplySidebarState()
     {
-        var shouldHide = _isFocusMode || HomePanel.Visibility == Visibility.Visible;
+        var shouldHide = _isFocusMode || _isNewProjectPanelOpen || _isPublishingCenterOpen || HomePanel.Visibility == Visibility.Visible;
         SidebarHost.BeginAnimation(WidthProperty, null);
         SidebarHost.Width = shouldHide ? 0 : _isSidebarCollapsed ? SidebarCollapsedWidth : SidebarExpandedWidth;
         SidebarHost.Visibility = shouldHide ? Visibility.Collapsed : Visibility.Visible;
@@ -4616,13 +5211,22 @@ public partial class MainWindow : Window
     private async Task RunOutlineGenerationAsync(string genre, string constraints, bool replaceExisting = false)
     {
         if (_isBusy || _outlineCancellation is not null) return;
+        var sourceLibrary = _library;
         var sourceProject = _project;
         if (replaceExisting && sourceProject.Outline.Count > 0)
         {
+            var confirmedOutlineIds = sourceProject.Outline.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
             var confirmed = MessageBox.Show(this,
                 $"替换会移除《{sourceProject.Title}》当前的 {sourceProject.Outline.Count} 个情节点。程序会先创建安全版本，是否继续？",
                 "替换现有大纲", MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (confirmed != MessageBoxResult.Yes || !await CreateSafetyBackupAsync("before-replace-outline")) return;
+            if (!EnsureActiveProject(sourceLibrary, sourceProject, "替换大纲")) return;
+            var currentOutlineIds = sourceProject.Outline.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+            if (!confirmedOutlineIds.SetEquals(currentOutlineIds)
+                && MessageBox.Show(this,
+                    $"安全备份期间大纲发生了变化。现在有 {sourceProject.Outline.Count} 个情节点将被替换，是否继续？",
+                    "确认替换大纲", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                return;
         }
         var task = StartAiTask(
             AiTaskType.Outline,
@@ -4797,7 +5401,7 @@ public partial class MainWindow : Window
 
     private async void ExportText_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog { Title = "导出小说", FileName = SafeFileName(_project.Title), DefaultExt = ".txt", Filter = "文本文件 (*.txt)|*.txt" };
+        var dialog = new SaveFileDialog { Title = "导出作品", FileName = SafeFileName(_project.Title), DefaultExt = ".txt", Filter = "文本文件 (*.txt)|*.txt" };
         if (dialog.ShowDialog(this) != true) return;
         await ProjectStorage.ExportPlainTextAsync(_project, dialog.FileName);
         SetStatus("导出完成", "TealBrush");
@@ -4819,6 +5423,7 @@ public partial class MainWindow : Window
             AdvancedExportFormat.PlainText => (".txt", "文本文件 (*.txt)|*.txt", "纯文本"),
             AdvancedExportFormat.Markdown => (".md", "Markdown 文件 (*.md)|*.md", "Markdown"),
             AdvancedExportFormat.Epub => (".epub", "EPUB 电子书 (*.epub)|*.epub", "EPUB"),
+            AdvancedExportFormat.Fountain => (".fountain", "Fountain 剧本 (*.fountain)|*.fountain", "Fountain 剧本"),
             _ => (".docx", "Word 文档 (*.docx)|*.docx", "Word"),
         };
         var saveDialog = new SaveFileDialog
@@ -4833,7 +5438,7 @@ public partial class MainWindow : Window
         try
         {
             var result = await AdvancedExportService.ExportAsync(_project, saveDialog.FileName, options);
-            SetStatus($"已导出 {result.ChapterCount} 章 · {result.WordCount:N0} 字", "TealBrush");
+            SetStatus($"已导出 {result.ChapterCount} {WorkTypeCatalog.UnitCountLabel(_project.WorkType)} · {result.WordCount:N0} 字", "TealBrush");
         }
         catch (Exception error)
         {
@@ -4853,16 +5458,23 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog { Title = "导入项目备份", Filter = "砚台项目备份 (*.json)|*.json" };
         if (dialog.ShowDialog(this) != true) return;
+        var library = _library;
+        var project = _project;
         try
         {
             var imported = await _storage.ImportBackupAsync(dialog.FileName);
+            if (!ReferenceEquals(_library, library) || !ReferenceEquals(_project, project))
+            {
+                SetStatus("作品或书库已切换，导入已取消，请重新选择文件。", "AmberBrush");
+                return;
+            }
             imported.Id = Guid.NewGuid().ToString("N");
-            _library.Projects.Add(imported);
-            _library.ActiveProjectId = imported.Id;
+            library.Projects.Add(imported);
+            library.ActiveProjectId = imported.Id;
             _project = imported;
             RefreshAll();
             ShowWriteView();
-            await _storage.SaveLibraryAsync(_library);
+            await _storage.SaveLibraryAsync(library);
             SetStatus("已作为新小说导入", "TealBrush");
         }
         catch (Exception error)
@@ -4893,6 +5505,8 @@ public partial class MainWindow : Window
                 return;
             }
             var plan = preview.Result;
+            var library = _library;
+            var targetProject = _project;
             if (plan.Destination == ManuscriptImportDestination.CurrentChapter
                 && plan.ChapterWriteMode == ManuscriptChapterWriteMode.Replace)
             {
@@ -4907,18 +5521,19 @@ public partial class MainWindow : Window
                 }
             }
             if (!await CreateSafetyBackupAsync("before-import-manuscript")) return;
+            if (!EnsureActiveProject(library, targetProject, "导入稿件")) return;
 
-            var applied = ManuscriptImportApplicationService.Apply(imported, _project, plan);
+            var applied = ManuscriptImportApplicationService.Apply(imported, targetProject, plan);
             if (applied.Destination == ManuscriptImportDestination.NewProject)
             {
-                _library.Projects.Add(applied.Project);
-                _library.ActiveProjectId = applied.Project.Id;
+                library.Projects.Add(applied.Project);
+                library.ActiveProjectId = applied.Project.Id;
             }
             _project = applied.Project;
             ClearReviewStatus();
             RefreshAll();
             ShowWriteView();
-            await _storage.SaveLibraryAsync(_library);
+            await _storage.SaveLibraryAsync(library);
             var status = applied.Destination switch
             {
                 ManuscriptImportDestination.NewProject => $"已导入《{_project.Title}》 · {applied.ImportedChapterCount} 章",
@@ -5025,6 +5640,7 @@ public sealed class ChapterListItem
     public string Title { get; init; } = string.Empty;
     public string Meta { get; init; } = string.Empty;
     public Brush StatusBrush { get; init; } = Brushes.Gray;
+    public Visibility PlanningSceneActionVisibility { get; init; } = Visibility.Visible;
     public List<SceneListItem> Scenes { get; init; } = [];
 }
 
@@ -5121,20 +5737,20 @@ public sealed class KnowledgeListItem
         {
             KnowledgeEntryType.Location => (
                 "地点", "\uE707",
-                new SolidColorBrush(Color.FromRgb(167, 109, 24)),
-                new SolidColorBrush(Color.FromRgb(250, 243, 224))),
+                new SolidColorBrush(Color.FromRgb(161, 107, 34)),
+                new SolidColorBrush(Color.FromRgb(249, 241, 223))),
             KnowledgeEntryType.Faction => (
                 "势力", "\uE902",
-                new SolidColorBrush(Color.FromRgb(194, 73, 61)),
-                new SolidColorBrush(Color.FromRgb(250, 235, 232))),
+                new SolidColorBrush(Color.FromRgb(184, 67, 57)),
+                new SolidColorBrush(Color.FromRgb(251, 240, 238))),
             KnowledgeEntryType.WorldRule => (
                 "世界规则", "\uE7BE",
-                new SolidColorBrush(Color.FromRgb(88, 96, 91)),
-                new SolidColorBrush(Color.FromRgb(238, 241, 239))),
+                new SolidColorBrush(Color.FromRgb(94, 88, 80)),
+                new SolidColorBrush(Color.FromRgb(239, 234, 224))),
             _ => (
                 "人物", "\uE77B",
-                new SolidColorBrush(Color.FromRgb(39, 118, 110)),
-                new SolidColorBrush(Color.FromRgb(228, 243, 239))),
+                new SolidColorBrush(Color.FromRgb(45, 99, 93)),
+                new SolidColorBrush(Color.FromRgb(233, 241, 239))),
         };
     }
 
@@ -5162,9 +5778,9 @@ public sealed class ConsistencyIssueListItem
         };
         (SeverityLabel, AccentBrush) = issue.Severity switch
         {
-            ConsistencySeverity.Critical => ("严重冲突", new SolidColorBrush(Color.FromRgb(194, 73, 61))),
-            ConsistencySeverity.Info => ("编辑提示", new SolidColorBrush(Color.FromRgb(39, 118, 110))),
-            _ => ("需要确认", new SolidColorBrush(Color.FromRgb(167, 109, 24))),
+            ConsistencySeverity.Critical => ("严重冲突", new SolidColorBrush(Color.FromRgb(184, 67, 57))),
+            ConsistencySeverity.Info => ("编辑提示", new SolidColorBrush(Color.FromRgb(45, 99, 93))),
+            _ => ("需要确认", new SolidColorBrush(Color.FromRgb(161, 107, 34))),
         };
         Title = string.IsNullOrWhiteSpace(issue.Title) ? "连续性提示" : issue.Title;
         Message = issue.Message;
@@ -5204,9 +5820,9 @@ public sealed class ReviewIssueItem : INotifyPropertyChanged
         } + (issue.Source == "ai" ? " · AI" : string.Empty);
         BorderBrush = issue.Type switch
         {
-            ReviewIssueType.Typo => new SolidColorBrush(Color.FromRgb(214, 80, 63)),
-            ReviewIssueType.Punctuation => new SolidColorBrush(Color.FromRgb(167, 109, 24)),
-            _ => new SolidColorBrush(Color.FromRgb(39, 118, 110)),
+            ReviewIssueType.Typo => new SolidColorBrush(Color.FromRgb(184, 67, 57)),
+            ReviewIssueType.Punctuation => new SolidColorBrush(Color.FromRgb(161, 107, 34)),
+            _ => new SolidColorBrush(Color.FromRgb(45, 99, 93)),
         };
     }
 
@@ -5273,9 +5889,9 @@ public sealed class OutlineCardItem
         ChapterLabel = project.Chapters.FirstOrDefault(chapter => chapter.Id == item.ChapterId)?.Title ?? "未关联章节";
         (StatusLabel, AccentBrush, SoftBrush) = item.Status switch
         {
-            OutlineBeatStatus.Done => ("已完成", new SolidColorBrush(Color.FromRgb(39, 118, 110)), new SolidColorBrush(Color.FromRgb(228, 243, 239))),
-            OutlineBeatStatus.Writing => ("写作中", new SolidColorBrush(Color.FromRgb(167, 109, 24)), new SolidColorBrush(Color.FromRgb(250, 243, 224))),
-            _ => ("规划中", new SolidColorBrush(Color.FromRgb(99, 108, 102)), new SolidColorBrush(Color.FromRgb(239, 241, 239))),
+            OutlineBeatStatus.Done => ("已完成", new SolidColorBrush(Color.FromRgb(45, 99, 93)), new SolidColorBrush(Color.FromRgb(233, 241, 239))),
+            OutlineBeatStatus.Writing => ("写作中", new SolidColorBrush(Color.FromRgb(161, 107, 34)), new SolidColorBrush(Color.FromRgb(249, 241, 223))),
+            _ => ("规划中", new SolidColorBrush(Color.FromRgb(108, 101, 91)), new SolidColorBrush(Color.FromRgb(239, 234, 224))),
         };
     }
 
@@ -5309,10 +5925,10 @@ public sealed class ChapterOutlineListItem
         };
         Meta = $"{volume} · {status}";
         AccentBrush = chapter.DetailedOutline.Status == PlanningItemStatus.Completed
-            ? new SolidColorBrush(Color.FromRgb(39, 118, 110))
+            ? new SolidColorBrush(Color.FromRgb(45, 99, 93))
             : chapter.DetailedOutline.Status == PlanningItemStatus.InProgress
-                ? new SolidColorBrush(Color.FromRgb(167, 109, 24))
-                : new SolidColorBrush(Color.FromRgb(99, 108, 102));
+                ? new SolidColorBrush(Color.FromRgb(161, 107, 34))
+                : new SolidColorBrush(Color.FromRgb(108, 101, 91));
     }
 
     public string Id { get; }
@@ -5338,9 +5954,9 @@ public sealed class ForeshadowingListItem
         Meta = $"{setup} → {payoff}";
         (StatusLabel, AccentBrush, SoftBrush) = item.Status switch
         {
-            PlanningItemStatus.Completed => ("已回收", new SolidColorBrush(Color.FromRgb(39, 118, 110)), new SolidColorBrush(Color.FromRgb(228, 243, 239))),
-            PlanningItemStatus.InProgress => ("已埋设", new SolidColorBrush(Color.FromRgb(167, 109, 24)), new SolidColorBrush(Color.FromRgb(250, 243, 224))),
-            _ => ("待设计", new SolidColorBrush(Color.FromRgb(99, 108, 102)), new SolidColorBrush(Color.FromRgb(239, 241, 239))),
+            PlanningItemStatus.Completed => ("已回收", new SolidColorBrush(Color.FromRgb(45, 99, 93)), new SolidColorBrush(Color.FromRgb(233, 241, 239))),
+            PlanningItemStatus.InProgress => ("已埋设", new SolidColorBrush(Color.FromRgb(161, 107, 34)), new SolidColorBrush(Color.FromRgb(249, 241, 223))),
+            _ => ("待设计", new SolidColorBrush(Color.FromRgb(108, 101, 91)), new SolidColorBrush(Color.FromRgb(239, 234, 224))),
         };
     }
 
@@ -5391,9 +6007,9 @@ public sealed class PlanningListItem
         }
         (StatusLabel, AccentBrush, SoftBrush) = Status switch
         {
-            PlanningItemStatus.Completed => ("已完成", new SolidColorBrush(Color.FromRgb(39, 118, 110)), new SolidColorBrush(Color.FromRgb(228, 243, 239))),
-            PlanningItemStatus.InProgress => ("进行中", new SolidColorBrush(Color.FromRgb(167, 109, 24)), new SolidColorBrush(Color.FromRgb(250, 243, 224))),
-            _ => ("待规划", new SolidColorBrush(Color.FromRgb(99, 108, 102)), new SolidColorBrush(Color.FromRgb(239, 241, 239))),
+            PlanningItemStatus.Completed => ("已完成", new SolidColorBrush(Color.FromRgb(45, 99, 93)), new SolidColorBrush(Color.FromRgb(233, 241, 239))),
+            PlanningItemStatus.InProgress => ("进行中", new SolidColorBrush(Color.FromRgb(161, 107, 34)), new SolidColorBrush(Color.FromRgb(249, 241, 223))),
+            _ => ("待规划", new SolidColorBrush(Color.FromRgb(108, 101, 91)), new SolidColorBrush(Color.FromRgb(239, 234, 224))),
         };
     }
 
@@ -5423,12 +6039,12 @@ public sealed class AiTaskListItem
         RetryVisibility = task.Status is AiTaskStatus.Failed or AiTaskStatus.Interrupted or AiTaskStatus.Cancelled ? Visibility.Visible : Visibility.Collapsed;
         (StatusLabel, AccentBrush, SoftBrush) = task.Status switch
         {
-            AiTaskStatus.Completed => ("已完成", new SolidColorBrush(Color.FromRgb(39, 118, 110)), new SolidColorBrush(Color.FromRgb(228, 243, 239))),
-            AiTaskStatus.Failed => ("失败", new SolidColorBrush(Color.FromRgb(194, 73, 61)), new SolidColorBrush(Color.FromRgb(250, 235, 232))),
-            AiTaskStatus.Cancelled => ("已取消", new SolidColorBrush(Color.FromRgb(99, 108, 102)), new SolidColorBrush(Color.FromRgb(239, 241, 239))),
-            AiTaskStatus.Interrupted => ("已中断", new SolidColorBrush(Color.FromRgb(167, 109, 24)), new SolidColorBrush(Color.FromRgb(250, 243, 224))),
-            AiTaskStatus.Queued => ("等待中", new SolidColorBrush(Color.FromRgb(167, 109, 24)), new SolidColorBrush(Color.FromRgb(250, 243, 224))),
-            _ => ("进行中", new SolidColorBrush(Color.FromRgb(39, 118, 110)), new SolidColorBrush(Color.FromRgb(228, 243, 239))),
+            AiTaskStatus.Completed => ("已完成", new SolidColorBrush(Color.FromRgb(45, 99, 93)), new SolidColorBrush(Color.FromRgb(233, 241, 239))),
+            AiTaskStatus.Failed => ("失败", new SolidColorBrush(Color.FromRgb(184, 67, 57)), new SolidColorBrush(Color.FromRgb(251, 240, 238))),
+            AiTaskStatus.Cancelled => ("已取消", new SolidColorBrush(Color.FromRgb(108, 101, 91)), new SolidColorBrush(Color.FromRgb(239, 234, 224))),
+            AiTaskStatus.Interrupted => ("已中断", new SolidColorBrush(Color.FromRgb(161, 107, 34)), new SolidColorBrush(Color.FromRgb(249, 241, 223))),
+            AiTaskStatus.Queued => ("等待中", new SolidColorBrush(Color.FromRgb(161, 107, 34)), new SolidColorBrush(Color.FromRgb(249, 241, 223))),
+            _ => ("进行中", new SolidColorBrush(Color.FromRgb(45, 99, 93)), new SolidColorBrush(Color.FromRgb(233, 241, 239))),
         };
     }
 

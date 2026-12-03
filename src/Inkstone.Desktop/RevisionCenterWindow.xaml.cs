@@ -306,9 +306,9 @@ public sealed class AnnotationListItem
         };
         AccentBrush = annotation.Color switch
         {
-            "Amber" => new SolidColorBrush(Color.FromRgb(155, 104, 28)),
-            "Accent" => new SolidColorBrush(Color.FromRgb(201, 79, 66)),
-            _ => new SolidColorBrush(Color.FromRgb(32, 117, 107)),
+            "Amber" => new SolidColorBrush(Color.FromRgb(161, 107, 34)),
+            "Accent" => new SolidColorBrush(Color.FromRgb(184, 67, 57)),
+            _ => new SolidColorBrush(Color.FromRgb(45, 99, 93)),
         };
         Meta = annotation.Length == 0
             ? "正文已覆盖批注范围 · 请重新选择文字"
@@ -347,9 +347,9 @@ public sealed class RevisionTaskListItem
         };
         (AccentBrush, SoftBrush) = task.Priority switch
         {
-            RevisionTaskPriority.High => (new SolidColorBrush(Color.FromRgb(201, 79, 66)), new SolidColorBrush(Color.FromRgb(255, 241, 239))),
-            RevisionTaskPriority.Low => (new SolidColorBrush(Color.FromRgb(135, 144, 138)), new SolidColorBrush(Color.FromRgb(244, 245, 243))),
-            _ => (new SolidColorBrush(Color.FromRgb(155, 104, 28)), new SolidColorBrush(Color.FromRgb(255, 246, 228))),
+            RevisionTaskPriority.High => (new SolidColorBrush(Color.FromRgb(184, 67, 57)), new SolidColorBrush(Color.FromRgb(251, 240, 238))),
+            RevisionTaskPriority.Low => (new SolidColorBrush(Color.FromRgb(108, 101, 91)), new SolidColorBrush(Color.FromRgb(239, 234, 224))),
+            _ => (new SolidColorBrush(Color.FromRgb(161, 107, 34)), new SolidColorBrush(Color.FromRgb(249, 241, 223))),
         };
         Meta = task.Start >= 0 ? $"正文第 {task.Start + 1} 字起 · {PriorityLabel(task.Priority)}" : PriorityLabel(task.Priority);
     }

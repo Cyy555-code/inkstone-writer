@@ -11,14 +11,15 @@ public static class RecycleBinService
         if (index < 0) throw new InvalidOperationException("没有找到要删除的章节。");
 
         var chapter = project.Chapters[index];
+        project.ReviewByChapter.Remove(chapter.Id, out var reviewIssues);
         var entry = new DeletedChapter
         {
             Chapter = chapter,
+            ReviewIssues = reviewIssues ?? [],
             OriginalIndex = index,
             DeletedAt = DateTimeOffset.Now,
         };
         project.Chapters.RemoveAt(index);
-        project.ReviewByChapter.Remove(chapter.Id);
         project.DeletedChapters.Insert(0, entry);
 
         var nextIndex = Math.Clamp(index, 0, project.Chapters.Count - 1);
@@ -43,6 +44,8 @@ public static class RecycleBinService
 
         var index = Math.Clamp(entry.OriginalIndex, 0, project.Chapters.Count);
         project.Chapters.Insert(index, chapter);
+        if (entry.ReviewIssues is { Count: > 0 })
+            project.ReviewByChapter[chapter.Id] = entry.ReviewIssues;
         project.DeletedChapters.Remove(entry);
         project.ActiveChapterId = chapter.Id;
         project.ActiveVolumeId = chapter.VolumeId;

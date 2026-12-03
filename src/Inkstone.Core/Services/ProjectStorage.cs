@@ -420,7 +420,7 @@ public sealed class ProjectStorage : IProjectStorage
             foreach (var chapter in chapters)
             {
                 chapterNumber++;
-                builder.Append("第").Append(chapterNumber).Append("章 ").AppendLine(chapter.Title).AppendLine();
+                builder.AppendLine(WorkTypeCatalog.FormatUnitHeading(project.WorkType, chapterNumber, chapter.Title)).AppendLine();
                 builder.AppendLine(chapter.Content).AppendLine().AppendLine();
             }
         }
@@ -505,6 +505,7 @@ public sealed class ProjectStorage : IProjectStorage
         project.SchemaVersion = DocumentSchema.CurrentVersion;
         if (string.IsNullOrWhiteSpace(project.Id)) project.Id = Guid.NewGuid().ToString("N");
         project.SeriesId ??= string.Empty;
+        if (!Enum.IsDefined(project.WorkType)) project.WorkType = WorkType.Novel;
         project.Volumes ??= [];
         project.Chapters ??= [];
         project.DeletedChapters ??= [];
@@ -577,21 +578,7 @@ public sealed class ProjectStorage : IProjectStorage
 
         project.ReviewByChapter = project.ReviewByChapter
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Key))
-            .ToDictionary(entry => entry.Key, entry => entry.Value ?? [], StringComparer.Ordinal);
-        foreach (var issues in project.ReviewByChapter.Values)
-        {
-            issues.RemoveAll(issue => issue is null);
-            foreach (var issue in issues)
-            {
-                if (string.IsNullOrWhiteSpace(issue.Id)) issue.Id = Guid.NewGuid().ToString("N");
-                issue.Title ??= string.Empty;
-                issue.Message ??= string.Empty;
-                issue.Suggestion ??= string.Empty;
-                issue.Excerpt ??= string.Empty;
-                issue.Source = string.IsNullOrWhiteSpace(issue.Source) ? "local" : issue.Source.Trim();
-                if (!Enum.IsDefined(issue.Decision)) issue.Decision = ReviewIssueDecision.Pending;
-            }
-        }
+            .ToDictionary(entry => entry.Key, entry => NormalizeReviewIssues(entry.Value), StringComparer.Ordinal);
 
         project.DeletedChapters = project.DeletedChapters
             .Where(entry => entry is not null && entry.Chapter is not null)
@@ -601,6 +588,7 @@ public sealed class ProjectStorage : IProjectStorage
         {
             if (string.IsNullOrWhiteSpace(entry.Id)) entry.Id = Guid.NewGuid().ToString("N");
             if (string.IsNullOrWhiteSpace(entry.Chapter.Id)) entry.Chapter.Id = Guid.NewGuid().ToString("N");
+            entry.ReviewIssues = NormalizeReviewIssues(entry.ReviewIssues);
             entry.Chapter.DetailedOutline ??= new ChapterOutline();
             entry.Chapter.TitleImageData ??= string.Empty;
             entry.Chapter.TitleImageMimeType ??= string.Empty;
@@ -629,6 +617,22 @@ public sealed class ProjectStorage : IProjectStorage
             project.ActiveChapterId = project.Chapters[0].Id;
         project.ActiveVolumeId = project.ActiveChapter.VolumeId;
         return project;
+    }
+
+    private static List<ReviewIssue> NormalizeReviewIssues(List<ReviewIssue>? issues)
+    {
+        var normalized = issues?.Where(issue => issue is not null).ToList() ?? [];
+        foreach (var issue in normalized)
+        {
+            if (string.IsNullOrWhiteSpace(issue.Id)) issue.Id = Guid.NewGuid().ToString("N");
+            issue.Title ??= string.Empty;
+            issue.Message ??= string.Empty;
+            issue.Suggestion ??= string.Empty;
+            issue.Excerpt ??= string.Empty;
+            issue.Source = string.IsNullOrWhiteSpace(issue.Source) ? "local" : issue.Source.Trim();
+            if (!Enum.IsDefined(issue.Decision)) issue.Decision = ReviewIssueDecision.Pending;
+        }
+        return normalized;
     }
 
     private static void NormalizeSeries(SeriesDocument series)

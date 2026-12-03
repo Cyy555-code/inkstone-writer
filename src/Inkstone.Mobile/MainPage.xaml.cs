@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Inkstone.Core.Models;
 using Inkstone.Mobile.Controls;
 using Inkstone.Mobile.ViewModels;
 
@@ -42,6 +43,7 @@ public partial class MainPage : ContentView, IPrimarySectionView
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
+        UpdateEditorFrameWidth(width);
         if (height <= 0) return;
         _viewModel.SetCompactLayout(height < 720);
         NavigatorSheet.HeightRequest = Math.Clamp(height * 0.72, 380, 640);
@@ -126,7 +128,9 @@ public partial class MainPage : ContentView, IPrimarySectionView
 
         var previous = e.OldTextValue ?? string.Empty;
         var current = e.NewTextValue ?? string.Empty;
-        if (_viewModel.AutoIndentNewParagraph && current.Length == previous.Length + 1)
+        if (!WorkTypeCatalog.IsScriptLike(_viewModel.ActiveProject?.WorkType ?? WorkType.Novel)
+            && _viewModel.AutoIndentNewParagraph
+            && current.Length == previous.Length + 1)
         {
             var insertion = 0;
             while (insertion < previous.Length
@@ -269,12 +273,12 @@ public partial class MainPage : ContentView, IPrimarySectionView
             if (start == end) continue;
 
             styledText.SetSpan(
-                new Android.Text.Style.BackgroundColorSpan(Android.Graphics.Color.ParseColor("#FFE2DE")),
+                new Android.Text.Style.BackgroundColorSpan(Android.Graphics.Color.ParseColor("#F5E8E9")),
                 start,
                 end,
                 Android.Text.SpanTypes.ExclusiveExclusive);
             styledText.SetSpan(
-                new Android.Text.Style.ForegroundColorSpan(Android.Graphics.Color.ParseColor("#A33B32")),
+                new Android.Text.Style.ForegroundColorSpan(Android.Graphics.Color.ParseColor("#94484E")),
                 start,
                 end,
                 Android.Text.SpanTypes.ExclusiveExclusive);
@@ -305,6 +309,7 @@ public partial class MainPage : ContentView, IPrimarySectionView
 
     private void ApplyEditorPreferences()
     {
+        UpdateEditorFrameWidth(Width);
 #if ANDROID
         if (ChapterEditor.Handler?.PlatformView is not Android.Widget.EditText nativeEditor) return;
         var multiplier = (float)Math.Clamp(
@@ -313,6 +318,14 @@ public partial class MainPage : ContentView, IPrimarySectionView
             2.6);
         nativeEditor.SetLineSpacing(0, multiplier);
 #endif
+    }
+
+    private void UpdateEditorFrameWidth(double pageWidth)
+    {
+        if (pageWidth <= 0) return;
+        EditorFrame.WidthRequest = Math.Max(
+            1,
+            Math.Min(pageWidth - 28, _viewModel.EditorContentWidth));
     }
 
     private void QueueTypewriterScroll()

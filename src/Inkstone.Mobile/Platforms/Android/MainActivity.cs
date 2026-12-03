@@ -12,6 +12,6 @@ public class MainActivity : MauiAppCompatActivity
 		base.OnCreate(savedInstanceState);
 		Window?.SetBackgroundDrawable(
 			new Android.Graphics.Drawables.ColorDrawable(
-				Android.Graphics.Color.ParseColor("#F1F3F1")));
+				Android.Graphics.Color.ParseColor("#F2F4F3")));
 	}
 }

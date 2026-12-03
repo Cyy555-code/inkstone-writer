@@ -15,9 +15,32 @@ public static class MauiProgram
 			.UseMauiApp<App>()
 			.ConfigureFonts(fonts =>
 			{
-				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+				fonts.AddFont("NotoSansSC-Regular.otf", "NotoSansSC");
 			});
+
+#if ANDROID
+		var transparent = Android.Content.Res.ColorStateList.ValueOf(
+			Android.Graphics.Color.Transparent);
+		Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping(
+			"InkstoneFieldChrome",
+			(handler, _) =>
+			{
+				handler.PlatformView.BackgroundTintList = transparent;
+				handler.PlatformView.SetIncludeFontPadding(true);
+				handler.PlatformView.Gravity = Android.Views.GravityFlags.CenterVertical;
+			});
+		Microsoft.Maui.Handlers.EditorHandler.Mapper.AppendToMapping(
+			"InkstoneFieldChrome",
+			(handler, _) => handler.PlatformView.BackgroundTintList = transparent);
+		Microsoft.Maui.Handlers.PickerHandler.Mapper.AppendToMapping(
+			"InkstoneFieldChrome",
+			(handler, _) =>
+			{
+				handler.PlatformView.BackgroundTintList = transparent;
+				handler.PlatformView.SetIncludeFontPadding(true);
+				handler.PlatformView.Gravity = Android.Views.GravityFlags.CenterVertical;
+			});
+#endif
 
 #if DEBUG
 		builder.Logging.AddDebug();
@@ -52,6 +75,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<AiTaskCenterViewModel>();
 		builder.Services.AddSingleton<PlanningViewModel>();
 		builder.Services.AddSingleton<AdvancedExportViewModel>();
+		builder.Services.AddSingleton<ManuscriptImportViewModel>();
 		builder.Services.AddSingleton<DeviceSyncViewModel>();
 		builder.Services.AddSingleton<AppUpdateViewModel>();
 		builder.Services.AddSingleton<MobileAutoReviewService>();
@@ -65,6 +89,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<AiTasksPage>();
 		builder.Services.AddSingleton<PlanningPage>();
 		builder.Services.AddSingleton<AdvancedExportPage>();
+		builder.Services.AddSingleton<ManuscriptImportPage>();
 		builder.Services.AddSingleton<DeviceSyncPage>();
 		builder.Services.AddSingleton<AppUpdatePage>();
 		builder.Services.AddSingleton<AiSettingsPage>();

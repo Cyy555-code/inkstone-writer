@@ -11,7 +11,7 @@
     <Grid x:Name="PageRoot">
     <Grid
         x:Name="WorkspaceLayout"
-        Margin="0,0,0,72"
+        Margin="0,0,0,84"
         RowDefinitions="Auto,Auto,Auto,*">
         <Grid.Triggers>
             <DataTrigger TargetType="Grid" Binding="{Binding IsFocusMode}" Value="True">
@@ -21,8 +21,8 @@
         <Border
             Grid.Row="0"
             Margin="14,8,14,4"
-            Padding="5,4"
-            HeightRequest="64"
+            Padding="6,4"
+            HeightRequest="68"
             BackgroundColor="{StaticResource PaperColor}"
             Stroke="{StaticResource LineColor}"
             StrokeThickness="1"
@@ -31,12 +31,13 @@
                 <RoundRectangle CornerRadius="18" />
             </Border.StrokeShape>
             <Border.Shadow>
-                <Shadow Brush="#1E000000" Offset="0,3" Radius="12" Opacity="0.18" />
+                <Shadow Brush="#20000000" Offset="0,3" Radius="12" Opacity="0.14" />
             </Border.Shadow>
-            <Grid ColumnDefinitions="44,*,44,44,44" ColumnSpacing="2">
+            <Grid ColumnDefinitions="44,*,44,44,44" ColumnSpacing="3">
                 <ImageButton
                     Source="icon_book.svg"
                     Style="{StaticResource CompactImageButtonStyle}"
+                    BackgroundColor="{StaticResource TealSoftColor}"
                     Clicked="OnNavigatorButtonClicked"
                     SemanticProperties.Description="打开作品与章节" />
 
@@ -48,38 +49,18 @@
                     VerticalOptions="Center">
                     <Label
                         Text="{Binding ActiveProjectTitle}"
-                        FontSize="14"
+                        FontSize="15"
                         FontAttributes="Bold"
                         TextColor="{StaticResource InkColor}"
                         HorizontalTextAlignment="Center"
                         LineBreakMode="TailTruncation" />
-                    <Grid
+                    <Label
                         Grid.Row="1"
-                        Margin="0,2,0,0"
-                        ColumnDefinitions="*,Auto,Auto"
-                        ColumnSpacing="5">
-                        <Label
-                            Text="{Binding ChapterTitle}"
-                            FontSize="9"
-                            TextColor="{StaticResource InkSoftColor}"
-                            HorizontalTextAlignment="End"
-                            LineBreakMode="TailTruncation" />
-                        <Label
-                            Grid.Column="1"
-                            Text="{Binding TypoCountText}"
-                            FontSize="8"
-                            FontAttributes="Bold"
-                            TextColor="{StaticResource AccentColor}" />
-                        <Label
-                            Grid.Column="2"
-                            Text="{Binding ReviewIssueCountText}"
-                            FontSize="8"
-                            FontAttributes="Bold"
-                            TextColor="{StaticResource TealColor}" />
-                        <Grid.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding ShowReviewSuggestionsCommand}" />
-                        </Grid.GestureRecognizers>
-                    </Grid>
+                        Text="{Binding ChapterTitle}"
+                        FontSize="10"
+                        TextColor="{StaticResource InkSoftColor}"
+                        HorizontalTextAlignment="Center"
+                        LineBreakMode="TailTruncation" />
                     <Grid.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnBreadcrumbTapped" />
                     </Grid.GestureRecognizers>
@@ -130,9 +111,9 @@
 
         <Grid
             Grid.Row="1"
-            Margin="22,0,22,4"
-            HeightRequest="28"
-            ColumnDefinitions="Auto,*,Auto,36"
+            Margin="22,0,22,6"
+            HeightRequest="34"
+            ColumnDefinitions="Auto,*,Auto,32"
             ColumnSpacing="10"
             IsVisible="{Binding IsChromeVisible}">
             <Label
@@ -140,11 +121,12 @@
                 FontSize="9"
                 FontAttributes="Bold"
                 TextColor="{StaticResource TealColor}"
+                LineBreakMode="TailTruncation"
                 VerticalTextAlignment="Center" />
             <ProgressBar
                 Grid.Column="1"
                 Progress="{Binding WritingGoalProgress}"
-                ProgressColor="{StaticResource TealColor}"
+                ProgressColor="{StaticResource BlueColor}"
                 BackgroundColor="{StaticResource LineColor}"
                 HeightRequest="4"
                 VerticalOptions="Center" />
@@ -153,16 +135,22 @@
                 Text="{Binding WritingStreakText}"
                 FontSize="9"
                 TextColor="{StaticResource InkFaintColor}"
+                LineBreakMode="TailTruncation"
                 VerticalTextAlignment="Center" />
-            <Grid Grid.Column="3" WidthRequest="32" HeightRequest="28">
+            <Grid Grid.Column="3" WidthRequest="32" HeightRequest="32">
                 <ImageButton
                     Source="icon_sparkle.svg"
-                    Padding="6"
-                    BackgroundColor="Transparent"
+                    WidthRequest="32"
+                    HeightRequest="32"
+                    MinimumWidthRequest="32"
+                    MinimumHeightRequest="32"
+                    Padding="7"
+                    CornerRadius="16"
+                    BackgroundColor="{StaticResource BlueColor}"
                     Clicked="OnAiTasksButtonClicked"
                     SemanticProperties.Description="{Binding AiTaskAccessibilityText}" />
                 <Border
-                    Margin="19,-2,-2,16"
+                    Margin="19,-3,-3,18"
                     Padding="2,0"
                     MinimumWidthRequest="14"
                     HeightRequest="14"
@@ -180,26 +168,51 @@
             </Grid>
         </Grid>
 
-        <Grid
+        <Border
             x:Name="ProjectInfoPanel"
             Grid.Row="2"
-            Margin="14,0,14,6"
-            Padding="16,10"
-            RowDefinitions="Auto,Auto,Auto"
+            Margin="14,2,14,8"
             BackgroundColor="{StaticResource PaperColor}"
+            Stroke="{StaticResource LineColor}"
+            StrokeThickness="1"
             IsVisible="{Binding IsProjectInfoVisible}">
-            <Entry
-                Text="{Binding ProjectTitle, Mode=TwoWay}"
-                Placeholder="作品名称"
-                Style="{StaticResource ProjectTitleEntryStyle}" />
-            <Entry
-                Grid.Row="1"
-                Margin="0,2,0,0"
-                Text="{Binding ProjectPremise, Mode=TwoWay}"
-                Placeholder="故事核心"
-                Style="{StaticResource PremiseEntryStyle}" />
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="14" />
+            </Border.StrokeShape>
+            <Grid Padding="16,11" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="0">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label Text="作品信息" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TealColor}" VerticalTextAlignment="Center" />
+                <Label Grid.Column="1" Text="{Binding ProjectMetaText}" FontSize="9" TextColor="{StaticResource InkFaintColor}" VerticalTextAlignment="Center" />
+                </Grid>
             <Border
-                Grid.Row="2"
+                Grid.Row="1"
+                Margin="0,7,0,0"
+                Padding="10,0"
+                BackgroundColor="{StaticResource PaperSoftColor}"
+                Stroke="{StaticResource LineColor}"
+                StrokeThickness="1">
+                <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                <Entry
+                    Text="{Binding ProjectTitle, Mode=TwoWay}"
+                    Placeholder="作品名称"
+                    Style="{StaticResource ProjectTitleEntryStyle}" />
+            </Border>
+            <Label Grid.Row="2" Margin="2,8,0,4" Text="作品简介" FontSize="10" FontAttributes="Bold" TextColor="{StaticResource InkSoftColor}" />
+            <Border
+                Grid.Row="3"
+                Padding="10,3"
+                BackgroundColor="{StaticResource PaperSoftColor}"
+                Stroke="{StaticResource LineColor}"
+                StrokeThickness="1">
+                <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                <Editor
+                    Text="{Binding ProjectPremise, Mode=TwoWay}"
+                    Placeholder="用简洁的一两句话概括故事核心"
+                    AutoSize="TextChanges"
+                    Style="{StaticResource PremiseEditorStyle}" />
+            </Border>
+            <Border
+                Grid.Row="4"
                 Margin="0,10,0,0"
                 Stroke="{StaticResource AccentColor}"
                 StrokeThickness="1"
@@ -212,40 +225,59 @@
                     TextColor="{StaticResource AccentColor}"
                     LineBreakMode="WordWrap" />
             </Border>
-        </Grid>
+            </Grid>
+        </Border>
 
-        <Grid Grid.Row="3" BackgroundColor="{StaticResource CanvasColor}">
+        <Grid Grid.Row="3" BackgroundColor="{StaticResource CanvasColor}" Padding="14,0,14,8">
+            <Border
+                x:Name="EditorFrame"
+                HorizontalOptions="Center"
+                BackgroundColor="{StaticResource PaperColor}"
+                Stroke="{StaticResource LineColor}"
+                StrokeThickness="1">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="16" />
+                </Border.StrokeShape>
+                <Border.Shadow>
+                    <Shadow Brush="#18000000" Offset="0,3" Radius="16" Opacity="0.14" />
+                </Border.Shadow>
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsFocusMode}" Value="True">
+                        <Setter Property="StrokeThickness" Value="0" />
+                        <Setter Property="Shadow" Value="{x:Null}" />
+                    </DataTrigger>
+                </Border.Triggers>
             <Grid
                 x:Name="EditorSurface"
-                Margin="14,0,14,8"
-                Padding="20,16,20,16"
-                RowDefinitions="Auto,Auto,*,Auto"
-                MaximumWidthRequest="{Binding EditorContentWidth}"
-                HorizontalOptions="Center"
+                Margin="0"
+                Padding="18,14,18,14"
+                RowDefinitions="Auto,Auto,Auto,*,Auto"
+                HorizontalOptions="Fill"
                 BackgroundColor="{StaticResource PaperColor}">
                 <Grid
                     RowDefinitions="Auto,Auto"
-                    ColumnDefinitions="*,40,40">
+                    ColumnDefinitions="*,42,42"
+                    ColumnSpacing="4">
                     <Grid ColumnDefinitions="*,Auto">
                         <Label
                             Text="正在写作"
-                            FontSize="9"
-                            TextColor="{StaticResource TealColor}"
-                            CharacterSpacing="1.5" />
+                            FontSize="10"
+                            FontAttributes="Bold"
+                            TextColor="{StaticResource TealColor}" />
                         <Label
                             Grid.Column="1"
                             Text="{Binding WordCountText}"
-                            FontSize="9"
-                            TextColor="{StaticResource InkFaintColor}" />
+                            FontSize="10"
+                            TextColor="{StaticResource BlueColor}" />
                     </Grid>
                     <Entry
                         Grid.Row="1"
                         Text="{Binding ChapterTitle, Mode=TwoWay}"
-                        Placeholder="章节标题"
+                        Placeholder="{Binding UnitTitlePlaceholder}"
                         Style="{StaticResource ChapterTitleEntryStyle}">
                         <Entry.Triggers>
                             <DataTrigger TargetType="Entry" Binding="{Binding IsCompactLayout}" Value="True">
-                                <Setter Property="FontSize" Value="17" />
+                                <Setter Property="FontSize" Value="16" />
                             </DataTrigger>
                         </Entry.Triggers>
                     </Entry>
@@ -253,7 +285,7 @@
                         Grid.Column="1"
                         Grid.RowSpan="2"
                         Source="icon_search.svg"
-                        Style="{StaticResource CompactImageButtonStyle}"
+                        Style="{StaticResource EditorActionButtonStyle}"
                         Clicked="OnActionButtonClicked"
                         Command="{Binding ToggleFindCommand}"
                         SemanticProperties.Description="打开章内查找与替换">
@@ -267,7 +299,7 @@
                         Grid.Column="2"
                         Grid.RowSpan="2"
                         Source="icon_focus.svg"
-                        Style="{StaticResource CompactImageButtonStyle}"
+                        Style="{StaticResource EditorActionButtonStyle}"
                         Clicked="OnActionButtonClicked"
                         Command="{Binding ToggleFocusModeCommand}"
                         SemanticProperties.Description="切换专注写作" />
@@ -344,9 +376,25 @@
                     </Grid>
                     <BoxView Grid.Row="2" TranslationY="7" HeightRequest="1" Color="{StaticResource LineColor}" VerticalOptions="End" InputTransparent="True" />
                 </Grid>
+                <ScrollView
+                    Grid.Row="2"
+                    Margin="0,8,0,0"
+                    Orientation="Horizontal"
+                    HorizontalScrollBarVisibility="Never"
+                    IsVisible="{Binding IsScriptToolsVisible}">
+                    <HorizontalStackLayout Spacing="6">
+                        <Button Text="场景标题" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding InsertScriptBlockCommand}" CommandParameter="INT. 【地点】 - DAY&#x0A;&#x0A;" />
+                        <Button Text="外景" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding InsertScriptBlockCommand}" CommandParameter="EXT. 【地点】 - DAY&#x0A;&#x0A;" />
+                        <Button Text="动作" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding InsertScriptBlockCommand}" CommandParameter="动作描述&#x0A;&#x0A;" />
+                        <Button Text="人物" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding InsertScriptBlockCommand}" CommandParameter="人物名&#x0A;" />
+                        <Button Text="对白" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding InsertScriptBlockCommand}" CommandParameter="对白内容&#x0A;&#x0A;" />
+                        <Button Text="括号提示" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding InsertScriptBlockCommand}" CommandParameter="（动作 / 语气）&#x0A;" />
+                        <Button Text="转场" Style="{StaticResource SecondaryButtonStyle}" Command="{Binding InsertScriptBlockCommand}" CommandParameter="CUT TO:&#x0A;&#x0A;" />
+                    </HorizontalStackLayout>
+                </ScrollView>
                 <Editor
                     x:Name="ChapterEditor"
-                    Grid.Row="2"
+                    Grid.Row="3"
                     Margin="0,12,0,10"
                     Text="{Binding ChapterContent, Mode=TwoWay}"
                     CursorPosition="{Binding EditorCursorPosition, Mode=TwoWay}"
@@ -360,13 +408,13 @@
                     AutoSize="Disabled"
                     VerticalOptions="Fill" />
                 <Grid
-                    Grid.Row="3"
+                    Grid.Row="4"
                     Margin="0,4,0,0"
                     ColumnDefinitions="94,*"
                     ColumnSpacing="8"
                     IsVisible="{Binding IsChromeVisible}">
                     <Picker
-                        Title="章节状态"
+                        Title="{Binding UnitStatusLabel}"
                         WidthRequest="94"
                         ItemsSource="{Binding StatusChoices}"
                         ItemDisplayBinding="{Binding Label}"
@@ -375,7 +423,7 @@
                     <Entry
                         Grid.Column="1"
                         Text="{Binding ChapterNote, Mode=TwoWay}"
-                        Placeholder="本章意图"
+                        Placeholder="{Binding UnitIntentPlaceholder}"
                         Style="{StaticResource NoteEntryStyle}" />
                 </Grid>
                 <Grid.Triggers>
@@ -385,12 +433,13 @@
                     </DataTrigger>
                 </Grid.Triggers>
             </Grid>
+            </Border>
         </Grid>
 
     </Grid>
     <VerticalStackLayout
         x:Name="ReviewSuggestionLayer"
-        Margin="18,0,18,86"
+        Margin="18,0,18,92"
         Spacing="6"
         HeightRequest="252"
         HorizontalOptions="Fill"
@@ -403,7 +452,7 @@
             </DataTrigger>
         </VerticalStackLayout.Triggers>
         <Grid
-            Padding="8,2,2,2"
+            Padding="12,5,4,5"
             ColumnDefinitions="*,Auto,Auto"
             ColumnSpacing="5"
             BackgroundColor="{StaticResource PaperColor}">
@@ -510,25 +559,25 @@
         </VerticalStackLayout>
     </VerticalStackLayout>
     <Grid
-        Margin="16,0,0,14"
-        WidthRequest="54"
-        HeightRequest="54"
+        Margin="14,0,0,16"
+        WidthRequest="56"
+        HeightRequest="56"
         HorizontalOptions="Start"
         VerticalOptions="End"
         ZIndex="6"
         IsVisible="{Binding IsChromeVisible}">
         <ImageButton
             x:Name="QuickReviewButton"
-            WidthRequest="52"
-            HeightRequest="52"
+            WidthRequest="56"
+            HeightRequest="56"
             Padding="14"
-            CornerRadius="26"
+            CornerRadius="28"
             BackgroundColor="{StaticResource TealColor}"
             Source="icon_sparkle.svg"
             Clicked="OnQuickReviewClicked"
             SemanticProperties.Description="运行 AI 审校">
             <ImageButton.Shadow>
-                <Shadow Brush="#4A176C62" Offset="0,6" Radius="14" Opacity="0.36" />
+                <Shadow Brush="#303B6F65" Offset="0,5" Radius="14" Opacity="0.24" />
             </ImageButton.Shadow>
         </ImageButton>
         <ActivityIndicator
@@ -541,16 +590,20 @@
             InputTransparent="True"
             HorizontalOptions="Center"
             VerticalOptions="Center" />
-        <BoxView
+        <Border
             Margin="0,2,2,0"
             WidthRequest="10"
             HeightRequest="10"
-            CornerRadius="5"
-            Color="{StaticResource AccentColor}"
+            BackgroundColor="{StaticResource AccentColor}"
+            StrokeThickness="0"
             HorizontalOptions="End"
             VerticalOptions="Start"
             InputTransparent="True"
-            IsVisible="{Binding HasReviewIssues}" />
+            IsVisible="{Binding HasReviewIssues}">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="5" />
+            </Border.StrokeShape>
+        </Border>
     </Grid>
     <Grid
         x:Name="NavigatorOverlay"
@@ -573,7 +626,7 @@
             StrokeThickness="1"
             VerticalOptions="End">
             <Border.StrokeShape>
-                <RoundRectangle CornerRadius="14,14,0,0" />
+                <RoundRectangle CornerRadius="18,18,0,0" />
             </Border.StrokeShape>
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,*">
                 <Grid
@@ -587,7 +640,7 @@
                         VerticalOptions="Start" />
                     <VerticalStackLayout Grid.Column="1" Margin="10,0,8,0" Spacing="2">
                         <Label
-                            Text="作品与章节"
+                            Text="{Binding NavigatorTitleText}"
                             FontSize="18"
                             FontAttributes="Bold"
                             TextColor="{StaticResource InkColor}" />
@@ -665,7 +718,7 @@
                     Padding="18,6,12,5"
                     ColumnDefinitions="Auto,*,Auto">
                     <Label
-                        Text="章节"
+                        Text="{Binding UnitPluralLabel}"
                         FontSize="11"
                         FontAttributes="Bold"
                         TextColor="{StaticResource InkSoftColor}"
@@ -683,7 +736,7 @@
                         Style="{StaticResource CompactImageButtonStyle}"
                         Command="{Binding AddChapterCommand}"
                         Clicked="OnNavigatorActionButtonClicked"
-                        SemanticProperties.Description="新建章节" />
+                        SemanticProperties.Description="{Binding UnitPluralLabel, StringFormat='新建{0}'}" />
                 </Grid>
 
                 <Grid Grid.Row="4" RowDefinitions="Auto,*">
@@ -691,7 +744,7 @@
                         Margin="14,0,14,4"
                         HeightRequest="44"
                         Text="{Binding ChapterSearchText, Mode=TwoWay}"
-                        Placeholder="搜索章节"
+                        Placeholder="{Binding UnitPluralLabel, StringFormat='搜索{0}'}"
                         BackgroundColor="{StaticResource PaperSoftColor}"
                         TextColor="{StaticResource InkColor}"
                         PlaceholderColor="{StaticResource InkFaintColor}"
@@ -704,7 +757,7 @@
                         <CollectionView.EmptyView>
                             <Label
                                 Padding="12,24"
-                                Text="没有匹配的章节"
+                                Text="{Binding EmptyNavigationText}"
                                 FontSize="12"
                                 TextColor="{StaticResource InkFaintColor}"
                                 HorizontalTextAlignment="Center" />

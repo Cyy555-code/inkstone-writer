@@ -52,6 +52,18 @@ public static class Program
             return;
         }
 
+        if (args.Length >= 2 && string.Equals(args[0], "--new-project", StringComparison.Ordinal))
+        {
+            CaptureNewProject(args[1]);
+            return;
+        }
+
+        if (args.Length >= 2 && string.Equals(args[0], "--new-project-inline", StringComparison.Ordinal))
+        {
+            CaptureNewProjectInline(args[1]);
+            return;
+        }
+
         if (args.Length >= 2 && string.Equals(args[0], "--new-features", StringComparison.Ordinal))
         {
             CaptureNewFeatures(args[1]);
@@ -442,6 +454,65 @@ public static class Program
             AssertNoOverlap(window, "HomeCoverFrame", "HomeDetailsPanel", "常规窗口中封面与作品资料发生重叠。");
             Capture(window, Path.Combine(outputDirectory, "novel-home-regular-150.png"));
 
+            Click(window, "PublishingButton");
+            PumpDispatcher(TimeSpan.FromMilliseconds(420));
+            AssertVisible(window, "PublishingCenterPanel", "发布中心没有显示在主窗口工作区。");
+            AssertChecked(window, "PublishingNav", "打开发布中心后导航状态没有更新。");
+            AssertCollapsed(window, "HomePanel", "打开发布中心后主页仍然显示。");
+            if (Application.Current.Windows.Count != 1)
+                throw new InvalidOperationException("发布中心不应创建独立二级窗口。");
+            var publishingHost = window.FindName("PublishingCenterHost") as ContentControl
+                ?? throw new InvalidOperationException("发布中心工作区不存在。");
+            var publishingView = publishingHost.Content as PublishingCenterView
+                ?? throw new InvalidOperationException("发布中心工作区没有创建内容页面。");
+            AssertVisible(publishingView, "BackButton", "发布中心没有返回工作台入口。");
+            AssertVisible(publishingView, "FanqieActionsPanel", "番茄发布流程没有显示单一主操作区。");
+            AssertVisible(publishingView, "OneClickPublishButton", "番茄一键发布按钮不可见。");
+            AssertText(publishingView, "OneClickPublishButtonText", "连接番茄账号", "未绑定时主按钮没有引导连接账号。");
+            AssertCollapsed(publishingView, "OtherPublishingActionsPanel", "番茄平台仍显示复制和准备等多组主操作。");
+            Capture(window, Path.Combine(outputDirectory, "publishing-center-inline-main-window.png"));
+            var detailContent = publishingView.FindName("DetailContent") as Grid
+                ?? throw new InvalidOperationException("发布中心章节详情区域不存在。");
+            var detailScroll = FindVisualChildren<ScrollViewer>(detailContent)
+                .OrderByDescending(scroll => scroll.ExtentHeight - scroll.ViewportHeight)
+                .FirstOrDefault()
+                ?? throw new InvalidOperationException("发布中心章节详情滚动区域不存在。");
+            detailScroll.ScrollToEnd();
+            PumpDispatcher(TimeSpan.FromMilliseconds(120));
+            Capture(window, Path.Combine(outputDirectory, "publishing-center-one-click-actions.png"));
+            detailScroll.ScrollToTop();
+            Click(publishingView, "BackButton");
+            PumpDispatcher(TimeSpan.FromMilliseconds(180));
+            AssertVisible(window, "HomePanel", "发布中心返回后没有恢复原来的主页。");
+            AssertCollapsed(window, "PublishingCenterPanel", "返回工作台后发布中心仍然打开。");
+
+            Click(window, "NewProjectButton");
+            PumpDispatcher(TimeSpan.FromMilliseconds(220));
+            AssertVisible(window, "NewProjectPanel", "新建作品没有显示在当前工作台。");
+            AssertCollapsed(window, "HomePanel", "打开新建作品时仍显示主页内容。");
+            if (Application.Current.Windows.Count != 1)
+                throw new InvalidOperationException("新建作品流程不应创建独立的二级窗口。");
+            Capture(window, Path.Combine(outputDirectory, "new-project-inline-main-window.png"));
+            var inlineNewProject = (NewProjectForm)(window.FindName("InlineNewProjectForm")
+                ?? throw new InvalidOperationException("内嵌新建作品页面不存在。"));
+            if (inlineNewProject.ActualWidth < window.ActualWidth * 0.75)
+                throw new InvalidOperationException("新建作品页面在宽窗口中没有使用足够的可用宽度。");
+            Click(inlineNewProject, "CancelButton");
+            PumpDispatcher(TimeSpan.FromMilliseconds(180));
+            AssertVisible(window, "HomePanel", "取消内嵌新建作品后没有返回原页面。");
+            AssertCollapsed(window, "NewProjectPanel", "取消新建作品后页面仍然打开。");
+
+            SelectRadio(window, "WriteNav");
+            PumpDispatcher(TimeSpan.FromMilliseconds(320));
+            Capture(window, Path.Combine(outputDirectory, "writing-canvas-regular-150.png"));
+            Click(window, "FocusButton");
+            PumpDispatcher(TimeSpan.FromMilliseconds(180));
+            Capture(window, Path.Combine(outputDirectory, "writing-canvas-focus-150.png"));
+            Click(window, "FocusButton");
+            PumpDispatcher(TimeSpan.FromMilliseconds(260));
+            SelectRadio(window, "HomeNav");
+            PumpDispatcher(TimeSpan.FromMilliseconds(260));
+
             window.Width = 800;
             window.Height = 620;
             PumpDispatcher(TimeSpan.FromMilliseconds(620));
@@ -450,6 +521,16 @@ public static class Program
             AssertVisible(window, "EditNovelProfileButton", "最小窗口中编辑资料入口不可见。");
             AssertNoOverlap(window, "HomeCoverFrame", "HomeDetailsPanel", "最小窗口中封面与作品资料发生重叠。");
             Capture(window, Path.Combine(outputDirectory, "novel-home-minimum-150.png"));
+            SelectRadio(window, "WriteNav");
+            PumpDispatcher(TimeSpan.FromMilliseconds(620));
+            Capture(window, Path.Combine(outputDirectory, "writing-canvas-regular-minimum-150.png"));
+            Click(window, "FocusButton");
+            PumpDispatcher(TimeSpan.FromMilliseconds(180));
+            Capture(window, Path.Combine(outputDirectory, "writing-canvas-focus-minimum-150.png"));
+            Click(window, "FocusButton");
+            PumpDispatcher(TimeSpan.FromMilliseconds(260));
+            SelectRadio(window, "HomeNav");
+            PumpDispatcher(TimeSpan.FromMilliseconds(220));
             window.Width = 1280;
             window.Height = 720;
             PumpDispatcher(TimeSpan.FromMilliseconds(300));
@@ -481,6 +562,18 @@ public static class Program
                 (profileWindow.FindName("SynopsisBox") as TextBox)!.Text = "雾港的每一场大雾，都会送来一封写自未来的信。";
                 (profileWindow.FindName("TagsBox") as TextBox)!.Text = "悬疑、海港、时间谜题";
                 (profileWindow.FindName("TargetWordCountBox") as TextBox)!.Text = "160000";
+                var deadline = DateTime.Today.AddDays(14);
+                var deadlinePicker = profileWindow.FindName("DeadlinePicker") as DatePicker
+                    ?? throw new InvalidOperationException("作品资料中缺少完成日期控件。");
+                deadlinePicker.SelectedDate = deadline;
+                deadlinePicker.ApplyTemplate();
+                var calendarButton = deadlinePicker.Template.FindName("PART_Button", deadlinePicker) as Button
+                    ?? throw new InvalidOperationException("玻璃日期控件缺少日历按钮模板部件。");
+                calendarButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                PumpDispatcher(TimeSpan.FromMilliseconds(120));
+                if (!deadlinePicker.IsDropDownOpen)
+                    throw new InvalidOperationException("点击玻璃日历按钮后没有打开日期选择弹层。");
+                deadlinePicker.IsDropDownOpen = false;
                 SetProfileCover(profileWindow, customCoverData, "image/png");
                 AssertVisible(profileWindow, "CoverPreviewImage", "作品资料窗口没有预览自定义封面。");
                 Capture(profileWindow, Path.Combine(outputDirectory, "novel-profile-editor-150.png"));
@@ -497,6 +590,7 @@ public static class Program
                 .Single(project => project.Id == library.Projects[0].Id);
             if (persistedProject.Profile.Author != "林舟"
                 || persistedProject.Profile.TargetWordCount != 160000
+                || persistedProject.Profile.Deadline != DateOnly.FromDateTime(DateTime.Today.AddDays(14))
                 || persistedProject.Profile.CoverImageData != customCoverData)
                 throw new InvalidOperationException("关闭前重新读取工作区时，作品主页资料没有完整保存。");
             Capture(window, Path.Combine(outputDirectory, "novel-home-edited-150.png"));
@@ -667,7 +761,7 @@ public static class Program
                 importAccepted = true;
             };
             importTimer.Start();
-            var importDialog = new ManuscriptImportWindow(importResult)
+            var importDialog = new ManuscriptImportWindow(importResult, windowLibrary.ActiveProject)
             {
                 Owner = window,
                 WindowStartupLocation = WindowStartupLocation.Manual,
@@ -675,7 +769,7 @@ public static class Program
                 Top = -20000,
             };
             importDialog.ShowDialog();
-            if (!importAccepted || importDialog.Result is null || importDialog.Result.Chapters.Count != 2)
+            if (!importAccepted || importDialog.Result is null || importDialog.Result.SelectedChapterIds.Count != 2)
                 throw new InvalidOperationException("导入预览没有按选择结果生成新小说。");
 
             var recentChapters = window.FindName("HomeRecentChapterList") as ItemsControl
@@ -798,7 +892,7 @@ public static class Program
             var goalCaptureTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
             goalCaptureTimer.Tick += (_, _) =>
             {
-                var goalWindow = Application.Current.Windows.OfType<WritingGoalWindow>().FirstOrDefault();
+                var goalWindow = Application.Current.Windows.OfType<WritingDashboardWindow>().FirstOrDefault();
                 if (goalWindow is null) return;
                 goalCaptureTimer.Stop();
                 var goalBox = goalWindow.FindName("DailyGoalBox") as TextBox
@@ -872,7 +966,14 @@ public static class Program
                 settingsWindow.Close();
             };
             settingsCaptureTimer.Start();
-            Click(window, "SettingsButton");
+            var systemMenuButton = window.FindName("SystemMenuButton") as Button
+                ?? throw new InvalidOperationException("系统菜单入口不存在。");
+            systemMenuButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            PumpDispatcher(TimeSpan.FromMilliseconds(80));
+            var settingsMenuItem = systemMenuButton.ContextMenu?.Items.OfType<MenuItem>()
+                .FirstOrDefault(item => string.Equals(item.Name, "SettingsButton", StringComparison.Ordinal))
+                ?? throw new InvalidOperationException("系统菜单中缺少 AI 设置入口。");
+            settingsMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             if (!settingsCaptured) throw new InvalidOperationException("AI 设置窗口没有打开。");
             PumpDispatcher(TimeSpan.FromMilliseconds(260));
 
@@ -1003,17 +1104,12 @@ public static class Program
                 ?? throw new InvalidOperationException("章节侧栏没有当前章节。");
             if (activeChapterItem.Scenes.Count != 3)
                 throw new InvalidOperationException("章节侧栏的数据源没有保留当前章节的三个场景。");
-            var visibleSceneButtons = FindVisualChildren<Button>(chapterList)
-                .Where(button => string.Equals(button.ToolTip?.ToString(), "复制场景", StringComparison.Ordinal) && button.IsVisible)
-                .ToList();
-            if (visibleSceneButtons.Count == 0)
-                throw new InvalidOperationException("章节侧栏没有生成可操作的场景卡片。");
             var sceneMoreButton = FindVisualChildren<Button>(chapterList)
                 .FirstOrDefault(button => string.Equals(button.ToolTip?.ToString(), "更多场景操作", StringComparison.Ordinal) && button.IsVisible)
                 ?? throw new InvalidOperationException("场景卡片缺少拆分与合并入口。");
             sceneMoreButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             PumpDispatcher(TimeSpan.FromMilliseconds(80));
-            if (sceneMoreButton.ContextMenu is not { IsOpen: true } sceneMenu || sceneMenu.Items.Count != 2)
+            if (sceneMoreButton.ContextMenu is not { IsOpen: true } sceneMenu || sceneMenu.Items.OfType<MenuItem>().Count() < 2)
                 throw new InvalidOperationException("场景拆分与合并菜单没有打开。");
             if (sceneMenu.Items.OfType<MenuItem>().Any(item => !string.Equals(item.Tag?.ToString(), "capture-scene-letter", StringComparison.Ordinal)))
                 throw new InvalidOperationException("场景拆分与合并菜单没有绑定当前场景。");
@@ -1051,10 +1147,10 @@ public static class Program
             PumpDispatcher(TimeSpan.FromMilliseconds(320));
             AssertVisible(window, "ChapterSidebar", "窄窗口无法临时展开章节侧栏。");
             var narrowSceneButtons = FindVisualChildren<Button>(chapterList)
-                .Where(button => string.Equals(button.ToolTip?.ToString(), "复制场景", StringComparison.Ordinal) && button.IsVisible)
+                .Where(button => string.Equals(button.ToolTip?.ToString(), "更多场景操作", StringComparison.Ordinal) && button.IsVisible)
                 .ToList();
             if (narrowSceneButtons.Count == 0 || narrowSceneButtons.Any(button => button.ActualWidth < 20))
-                throw new InvalidOperationException("窄窗口展开后场景卡片发生拥挤或操作按钮不可用。");
+                throw new InvalidOperationException("窄窗口展开后场景操作按钮不可用。");
             Capture(window, Path.Combine(outputDirectory, "scene-cards-minimum-150.png"));
             Click(window, "SidebarCollapseButton");
             PumpDispatcher(TimeSpan.FromMilliseconds(280));
@@ -1323,12 +1419,15 @@ public static class Program
 
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.InitializeComponent();
+        using var cloudCoordinator = new CloudBackupCoordinator(
+            Path.Combine(Path.GetTempPath(), "inkstone-backup-ui-capture", Guid.NewGuid().ToString("N")));
         try
         {
             CaptureWindow(
                 new BackupSettingsWindow(
                     new BackupSettings { DirectoryPath = @"C:\Users\writer\OneDrive\砚台备份", RetentionCount = 60 },
-                    @"C:\Users\writer\Documents\砚台\Backups"),
+                    @"C:\Users\writer\Documents\砚台\Backups",
+                    cloudCoordinator),
                 Path.Combine(uiDirectory, "backup-settings.png"));
 
             var dashboard = new WritingDashboardWindow(statistics, project, today, now);
@@ -1375,6 +1474,177 @@ public static class Program
         finally
         {
             if (close) window.Close();
+        }
+    }
+
+    private static void CaptureNewProject(string outputDirectory)
+    {
+        outputDirectory = Path.GetFullPath(outputDirectory);
+        Directory.CreateDirectory(outputDirectory);
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+
+        try
+        {
+            var window = new NewProjectWindow
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -20000,
+                Top = -20000,
+            };
+            window.Show();
+            PumpDispatcher(TimeSpan.FromMilliseconds(260));
+            if (window.FindName("DialogFrame") is not Border dialogFrame || dialogFrame.BorderThickness.Top != 0)
+                throw new InvalidOperationException("新建作品窗口的内容区顶部仍绘制重复边框。");
+            if (window.Width < window.MinWidth || window.Height < window.MinHeight)
+                throw new InvalidOperationException("新建作品窗口没有保留最小可用尺寸。");
+            if (((Button)window.FindName("CreateButton")).IsEnabled)
+                throw new InvalidOperationException("作品名称为空时，新建按钮应禁用。");
+            AssertText(window, "DialogHeadingText", "小说", "新建作品没有默认选择小说。");
+            Capture(window, Path.Combine(outputDirectory, "new-project-novel.png"));
+
+            ((RadioButton)window.FindName("ScreenplayTypeChoice")).IsChecked = true;
+            PumpDispatcher(TimeSpan.FromMilliseconds(180));
+            AssertText(window, "TitleLabel", "作品名称", "剧本模板没有切换作品名称标签。");
+            AssertText(window, "PremiseLabel", "故事梗概 / Logline（可选）", "剧本模板没有切换梗概提示。");
+            AssertText(window, "StructureBadgeText", "幕 · 场次", "剧本模板没有切换幕与场次结构。");
+            Capture(window, Path.Combine(outputDirectory, "new-project-screenplay.png"));
+
+            window.Width = window.MinWidth;
+            window.Height = window.MinHeight;
+            window.UpdateLayout();
+            PumpDispatcher(TimeSpan.FromMilliseconds(120));
+            var workTypeOptions = FindVisualChildren<RadioButton>(window)
+                .Where(choice => choice.GroupName == "WorkType")
+                .ToList();
+            if (workTypeOptions.Count != 5 || workTypeOptions.Any(choice => !choice.IsVisible))
+                throw new InvalidOperationException("新建作品窗口收缩后没有完整显示五种创作类型。");
+            var typeCard = (Border)window.FindName("WorkTypeCard");
+            var cardBounds = typeCard.TransformToAncestor(window)
+                .TransformBounds(new Rect(0, 0, typeCard.ActualWidth, typeCard.ActualHeight));
+            var cardContent = new Rect(
+                cardBounds.X + typeCard.BorderThickness.Left + typeCard.Padding.Left,
+                cardBounds.Y + typeCard.BorderThickness.Top + typeCard.Padding.Top,
+                cardBounds.Width - typeCard.BorderThickness.Left - typeCard.BorderThickness.Right - typeCard.Padding.Left - typeCard.Padding.Right,
+                cardBounds.Height - typeCard.BorderThickness.Top - typeCard.BorderThickness.Bottom - typeCard.Padding.Top - typeCard.Padding.Bottom);
+            var clippedType = workTypeOptions.FirstOrDefault(choice => !cardContent.Contains(
+                choice.TransformToAncestor(window).TransformBounds(new Rect(0, 0, choice.ActualWidth, choice.ActualHeight))));
+            Capture(window, Path.Combine(outputDirectory, "new-project-compact.png"));
+            if (clippedType is not null)
+            {
+                var clippedBounds = clippedType.TransformToAncestor(window)
+                    .TransformBounds(new Rect(0, 0, clippedType.ActualWidth, clippedType.ActualHeight));
+                throw new InvalidOperationException(
+                    $"新建作品窗口收缩后，创作类型卡片被窗口裁切。window={window.ActualWidth:0}x{window.ActualHeight:0}; "
+                    + $"card={cardContent}; option={clippedBounds}; selected={clippedType.Content}; "
+                    + $"options={string.Join(", ", workTypeOptions.Select(choice => $"{choice.Content}:{choice.ActualHeight:0}"))}");
+            }
+            if (!((Button)window.FindName("CreateButton")).IsVisible)
+                throw new InvalidOperationException("新建作品窗口收缩后创建按钮不可见。");
+            window.Close();
+
+            var preferredTypeWindow = new NewProjectWindow(WorkType.Screenplay)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -20000,
+                Top = -20000,
+            };
+            preferredTypeWindow.Show();
+            PumpDispatcher(TimeSpan.FromMilliseconds(100));
+            AssertText(preferredTypeWindow, "DialogHeadingText", "影视 / 短剧剧本", "新作品类型没有优先使用当前作品的创作类型。");
+            preferredTypeWindow.Close();
+
+            var createWindow = new NewProjectWindow
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -20000,
+                Top = -20000,
+            };
+            Exception? creationError = null;
+            var createTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
+            createTimer.Tick += (_, _) =>
+            {
+                createTimer.Stop();
+                try
+                {
+                    ((RadioButton)createWindow.FindName("ScreenplayTypeChoice")).IsChecked = true;
+                    ((TextBox)createWindow.FindName("TitleBox")).Text = "雾港来信 · 第 1 集";
+                    ((TextBox)createWindow.FindName("PremiseBox")).Text = "林砚收到一封来自明天的来信，必须在天亮前查清寄信人。";
+                    Click(createWindow, "CreateButton");
+                }
+                catch (Exception error)
+                {
+                    creationError = error;
+                    createWindow.Close();
+                }
+            };
+            createTimer.Start();
+            var result = createWindow.ShowDialog();
+            if (creationError is not null) throw new InvalidOperationException("创建剧本作品失败。", creationError);
+            if (result != true || createWindow.Result is not { } project)
+                throw new InvalidOperationException("确认创建后没有返回作品。");
+            if (project.WorkType != WorkType.Screenplay
+                || project.Title != "雾港来信 · 第 1 集"
+                || project.Premise != "林砚收到一封来自明天的来信，必须在天亮前查清寄信人。")
+                throw new InvalidOperationException("新建作品没有保留所选类型或梗概。");
+
+            Console.WriteLine("New-project window visuals and screenplay creation passed.");
+            Console.WriteLine($"Screenshots: {outputDirectory}");
+        }
+        finally
+        {
+            app.Shutdown();
+        }
+    }
+
+    private static void CaptureNewProjectInline(string outputDirectory)
+    {
+        outputDirectory = Path.GetFullPath(outputDirectory);
+        Directory.CreateDirectory(outputDirectory);
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+
+        try
+        {
+            var form = new NewProjectForm();
+            ProjectDocument? created = null;
+            form.ProjectCreated += (_, project) => created = project;
+            var window = new Window
+            {
+                Width = 1180,
+                Height = 760,
+                MinWidth = 800,
+                MinHeight = 620,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -20000,
+                Top = -20000,
+                Background = (Brush)app.FindResource("CanvasBrush"),
+                Content = form,
+            };
+            form.Prepare(WorkType.Novel);
+            window.Show();
+            PumpDispatcher(TimeSpan.FromMilliseconds(260));
+            if (((Button)form.FindName("CreateButton")!).IsEnabled)
+                throw new InvalidOperationException("内嵌新建页在作品名称为空时不应启用创建按钮。");
+            AssertText(form, "HeadingText", "小说", "内嵌新建页没有默认选择小说。");
+            Capture(window, Path.Combine(outputDirectory, "new-project-inline-novel.png"));
+
+            SelectRadio(form, "ScreenplayTypeChoice");
+            PumpDispatcher(TimeSpan.FromMilliseconds(120));
+            AssertText(form, "PremiseLabel", "故事梗概 / Logline（可选）", "内嵌新建页没有切换剧本梗概标签。");
+            AssertText(form, "StructureBadgeText", "幕 · 场次", "内嵌新建页没有切换剧本结构。");
+            ((TextBox)form.FindName("TitleBox")!).Text = "雾港来信 · 第 1 集";
+            ((TextBox)form.FindName("PremiseBox")!).Text = "林砚收到一封来自明天的来信。";
+            Click(form, "CreateButton");
+            if (created is not { WorkType: WorkType.Screenplay, Title: "雾港来信 · 第 1 集" })
+                throw new InvalidOperationException("内嵌新建页没有返回剧本作品。");
+            window.Close();
+            Console.WriteLine("Inline new-project workspace visuals and creation passed.");
+            Console.WriteLine($"Screenshots: {outputDirectory}");
+        }
+        finally
+        {
+            app.Shutdown();
         }
     }
 

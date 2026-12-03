@@ -19,6 +19,7 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute("aitasks", typeof(AiTasksPage));
 		Routing.RegisterRoute("planning", typeof(PlanningPage));
 		Routing.RegisterRoute("advancedexport", typeof(AdvancedExportPage));
+		Routing.RegisterRoute("manuscriptimport", typeof(ManuscriptImportPage));
 		Routing.RegisterRoute("appupdate", typeof(AppUpdatePage));
 		Routing.RegisterRoute("devicesync", typeof(DeviceSyncPage));
 		_autoReviewService = autoReviewService;
@@ -32,7 +33,7 @@ public partial class AppShell : Shell
 			Route = "startup",
 			Content = new ContentPage
 			{
-				BackgroundColor = Color.FromArgb("#F1F3F1"),
+				BackgroundColor = Color.FromArgb("#F2F4F3"),
 			},
 		};
 		tabs.Items.Add(startupContent);

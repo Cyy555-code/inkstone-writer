@@ -3,12 +3,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="编辑作品资料" Width="780" Height="710" MinWidth="720" MinHeight="650"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}">
-    <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="82" /><RowDefinition Height="*" /><RowDefinition Height="68" /></Grid.RowDefinitions>
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
+    <Grid Background="{StaticResource WorkspaceVeilBrush}">
+        <Grid.RowDefinitions><RowDefinition Height="82" /><RowDefinition Height="*" /><RowDefinition Height="66" /></Grid.RowDefinitions>
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="编辑作品资料" FontSize="20" FontWeight="SemiBold" />
-                <TextBlock Margin="0,5,0,0" Text="作品主页" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                <TextBlock x:Name="ProfileHeadingText" Text="编辑作品资料" FontFamily="{StaticResource SerifFontFamily}" FontSize="21" FontWeight="Bold" />
+                <TextBlock Margin="0,4,0,0" Text="作品主页" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
             </StackPanel>
         </Border>
 
@@ -17,42 +17,53 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="210" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
 
                 <StackPanel>
-                    <Border x:Name="CoverPreviewFrame" Width="190" Height="285" HorizontalAlignment="Left" CornerRadius="6" ClipToBounds="True" Background="#273D37">
+                    <Border x:Name="CoverPreviewFrame" Width="190" Height="285" HorizontalAlignment="Left" CornerRadius="4,9,9,4" ClipToBounds="True" Background="#1E2A2E">
+                        <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="6" Direction="280" Color="#1F1B16" Opacity="0.22" /></Border.Effect>
                         <Grid>
-                            <Grid x:Name="GeneratedCoverPreview" Margin="18">
+                            <Grid x:Name="GeneratedCoverPreview" Margin="20,20,18,18">
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <TextBlock x:Name="CoverGenrePreviewText" Text="原创小说" Foreground="White" Opacity="0.72" FontSize="9" FontWeight="SemiBold" />
+                                <TextBlock x:Name="CoverGenrePreviewText" Text="原创小说" Foreground="#F6F2EA" Opacity="0.76" FontSize="9.5" FontWeight="SemiBold" />
                                 <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                                    <Border Width="34" Height="3" Margin="0,0,0,15" HorizontalAlignment="Left" Background="#D8B062" />
-                                    <TextBlock x:Name="CoverTitlePreviewText" Text="未命名作品" Foreground="White" FontFamily="STSong, SimSun" FontSize="25" FontWeight="Bold" TextWrapping="Wrap" MaxHeight="115" />
-                                    <TextBlock x:Name="CoverAuthorPreviewText" Margin="0,14,0,0" Text="作者未署名" Foreground="White" Opacity="0.76" FontSize="10" />
+                                    <Border Width="32" Height="2.5" Margin="0,0,0,15" HorizontalAlignment="Left" Background="#D4A962" CornerRadius="1" />
+                                    <TextBlock x:Name="CoverTitlePreviewText" Text="未命名作品" Foreground="#FFFDF9" FontFamily="{StaticResource SerifFontFamily}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" MaxHeight="115" />
+                                    <TextBlock x:Name="CoverAuthorPreviewText" Margin="0,14,0,0" Text="作者未署名" Foreground="#F2ECE1" Opacity="0.78" FontSize="10.5" />
                                 </StackPanel>
-                                <TextBlock Grid.Row="2" Text="INKSTONE  ·  砚台" Foreground="White" Opacity="0.48" FontSize="8" />
+                                <TextBlock Grid.Row="2" Text="INKSTONE  ·  砚台" Foreground="#F2ECE1" Opacity="0.48" FontSize="8" />
                             </Grid>
                             <Image x:Name="CoverPreviewImage" Stretch="UniformToFill" Visibility="Collapsed" />
+                            <Border Width="10" HorizontalAlignment="Left" IsHitTestVisible="False">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#38000000" Offset="0" />
+                                        <GradientStop Color="#14FFFFFF" Offset="0.45" />
+                                        <GradientStop Color="#22000000" Offset="0.82" />
+                                        <GradientStop Color="#00000000" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
                         </Grid>
                     </Border>
-                    <Button Margin="0,12,20,0" Height="36" Style="{StaticResource SecondaryButton}" Click="ChooseCover_Click">
-                        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE91B;" Margin="0,0,7,0" /><TextBlock Text="选择封面" /></StackPanel>
+                    <Button Margin="0,14,20,0" Height="36" Style="{StaticResource SecondaryButton}" Click="ChooseCover_Click">
+                        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" FontSize="12" Text="&#xE91B;" Margin="0,0,7,0" Foreground="{StaticResource TealBrush}" VerticalAlignment="Center" /><TextBlock Text="选择封面" VerticalAlignment="Center" /></StackPanel>
                     </Button>
-                    <Button x:Name="ResetCoverButton" Margin="0,7,20,0" Height="34" Style="{StaticResource SecondaryButton}" Click="ResetCover_Click">
-                        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE777;" Margin="0,0,7,0" /><TextBlock Text="恢复自动封面" /></StackPanel>
+                    <Button x:Name="ResetCoverButton" Margin="0,8,20,0" Height="34" Style="{StaticResource SecondaryButton}" Click="ResetCover_Click">
+                        <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe Fluent Icons" FontSize="12" Text="&#xE777;" Margin="0,0,7,0" VerticalAlignment="Center" /><TextBlock Text="恢复自动封面" VerticalAlignment="Center" /></StackPanel>
                     </Button>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
-                    <TextBlock Text="书名" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                    <TextBox x:Name="TitleBox" Margin="0,7,0,14" Height="40" MaxLength="80" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" TextChanged="PreviewField_Changed" />
+                    <TextBlock x:Name="TitleLabel" Text="作品名称" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                    <TextBox x:Name="TitleBox" Margin="0,6,0,14" Height="40" MaxLength="80" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" TextChanged="PreviewField_Changed" />
 
                     <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="作者 / 笔名" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                            <TextBox x:Name="AuthorBox" Margin="0,7,0,14" Height="40" MaxLength="40" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" TextChanged="PreviewField_Changed" />
+                            <TextBlock Text="作者 / 笔名" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                            <TextBox x:Name="AuthorBox" Margin="0,6,0,14" Height="40" MaxLength="40" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" TextChanged="PreviewField_Changed" />
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="题材" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                            <ComboBox x:Name="GenreCombo" Margin="0,7,0,14" Height="40" MaxDropDownHeight="230" Style="{StaticResource ProjectComboBoxStyle}" SelectionChanged="GenreCombo_SelectionChanged">
+                            <TextBlock Text="题材" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                            <ComboBox x:Name="GenreCombo" Margin="0,6,0,14" Height="40" MaxDropDownHeight="230" Style="{StaticResource ProjectComboBoxStyle}" SelectionChanged="GenreCombo_SelectionChanged">
                                 <ComboBoxItem Content="悬疑" /><ComboBoxItem Content="言情" /><ComboBoxItem Content="玄幻" /><ComboBoxItem Content="科幻" />
                                 <ComboBoxItem Content="历史" /><ComboBoxItem Content="都市" /><ComboBoxItem Content="现实" /><ComboBoxItem Content="轻小说" />
                             </ComboBox>
@@ -60,39 +71,39 @@
                     </Grid>
 
                     <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="作品状态" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                            <ComboBox x:Name="StatusCombo" Margin="0,7,0,14" Height="40" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0">
+                            <TextBlock Text="作品状态" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                            <ComboBox x:Name="StatusCombo" Margin="0,6,0,14" Height="40" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0">
                                 <ComboBoxItem Content="连载中" /><ComboBoxItem Content="已完结" /><ComboBoxItem Content="筹备中" /><ComboBoxItem Content="暂停更新" />
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="目标字数" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                            <TextBox x:Name="TargetWordCountBox" Margin="0,7,0,14" Height="40" MaxLength="8" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
+                            <TextBlock Text="目标字数" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                            <TextBox x:Name="TargetWordCountBox" Margin="0,6,0,14" Height="40" MaxLength="8" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="4">
-                            <TextBlock Text="完成日期" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                            <DatePicker x:Name="DeadlinePicker" Margin="0,7,0,14" Height="40" />
+                            <TextBlock Text="完成日期" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                            <DatePicker x:Name="DeadlinePicker" Margin="0,6,0,14" Height="40" Style="{StaticResource GlassDatePickerStyle}" />
                         </StackPanel>
                     </Grid>
 
-                    <TextBlock Text="标签" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                    <TextBox x:Name="TagsBox" Margin="0,7,0,14" Height="40" MaxLength="240" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
+                    <TextBlock Text="标签" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                    <TextBox x:Name="TagsBox" Margin="0,6,0,14" Height="40" MaxLength="240" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" />
 
-                    <TextBlock Text="小说简介" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                    <TextBox x:Name="SynopsisBox" Margin="0,7,0,0" Height="145" MaxLength="1200" Style="{StaticResource FieldTextBox}"
+                    <TextBlock x:Name="SynopsisLabel" Text="作品简介" Foreground="{StaticResource InkSoftBrush}" FontSize="11" FontWeight="SemiBold" />
+                    <TextBox x:Name="SynopsisBox" Margin="0,6,0,0" Height="148" MaxLength="1200" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Top"
                              AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
                 </StackPanel>
             </Grid>
         </ScrollViewer>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
+        <Border Grid.Row="2" Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="24,0">
             <Grid>
-                <TextBlock x:Name="StatusText" Foreground="{StaticResource AccentBrush}" FontSize="10" VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusText" Foreground="{StaticResource AccentBrush}" FontSize="11" VerticalAlignment="Center" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Width="86" Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" />
-                    <Button x:Name="SaveProfileButton" Width="104" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="保存资料" Click="Save_Click" />
+                    <Button x:Name="SaveProfileButton" Width="106" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="保存资料" Click="Save_Click" />
                 </StackPanel>
             </Grid>
         </Border>

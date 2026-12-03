@@ -14,6 +14,8 @@ public interface IMobileDialogService
         string initialValue = "",
         string placeholder = "");
 
+    Task<string?> PickAsync(string title, string cancel, params string[] choices);
+
     Task AlertAsync(string title, string message, string cancel = "确定");
 }
 
@@ -38,6 +40,9 @@ public sealed class MobileDialogService : IMobileDialogService
             "取消",
             placeholder,
             initialValue: initialValue);
+
+    public Task<string?> PickAsync(string title, string cancel, params string[] choices) =>
+        CurrentPage().DisplayActionSheetAsync(title, cancel, null, choices);
 
     public Task AlertAsync(string title, string message, string cancel = "确定") =>
         CurrentPage().DisplayAlertAsync(title, message, cancel);

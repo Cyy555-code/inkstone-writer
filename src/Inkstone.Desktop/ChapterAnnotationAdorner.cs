@@ -68,12 +68,12 @@ public sealed class ChapterAnnotationAdorner : Adorner
 
         var color = annotation.Color switch
         {
-            "Amber" => Color.FromRgb(222, 169, 62),
-            "Accent" => Color.FromRgb(214, 80, 63),
-            _ => Color.FromRgb(44, 148, 134),
+            "Amber" => Color.FromRgb(181, 126, 42),
+            "Accent" => Color.FromRgb(184, 67, 57),
+            _ => Color.FromRgb(45, 99, 93),
         };
-        var fill = new SolidColorBrush(Color.FromArgb(annotation.Status == AnnotationStatus.NeedsReview ? (byte)30 : (byte)42, color.R, color.G, color.B));
-        var underline = new Pen(new SolidColorBrush(Color.FromArgb(150, color.R, color.G, color.B)), annotation.Status == AnnotationStatus.NeedsReview ? 1.4 : 1.1)
+        var fill = new SolidColorBrush(Color.FromArgb(annotation.Status == AnnotationStatus.NeedsReview ? (byte)28 : (byte)40, color.R, color.G, color.B));
+        var underline = new Pen(new SolidColorBrush(Color.FromArgb(160, color.R, color.G, color.B)), annotation.Status == AnnotationStatus.NeedsReview ? 1.4 : 1.1)
         {
             DashStyle = annotation.Status == AnnotationStatus.NeedsReview ? DashStyles.Dash : DashStyles.Solid,
         };

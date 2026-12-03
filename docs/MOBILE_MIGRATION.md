@@ -78,6 +78,12 @@ AI 配置通过 `SecureStorage` 保存密钥；`ai-config.json` 仅保存服务�
 
 验收标准：Release 包可提交应用商店内部测试；升级安装后旧书库可读取，签名和用户数据保持连续。
 
+## 存储优化
+
+- 中文 UI 字体使用从源码实际用字生成的 `NotoSansSC-Regular.otf` 子集，约 331 KB；正文和用户自定义内容缺少字形时由 Android 系统字体回退渲染。
+- 未使用的 OpenSans 模板字体和 `dotnet_bot.png` 不再进入 Android 包；调试日志依赖也不会进入 Release 构建。
+- 导出、设备同步和应用内更新文件统一写入应用缓存的 `Transfers`/`Updates` 目录。应用启动时清理超过 3 天的临时文件，不触碰书库、版本和同步数据。
+
 ## 常用命令
 
 ```powershell

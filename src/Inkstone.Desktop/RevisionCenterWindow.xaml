@@ -15,9 +15,10 @@
         </Style>
         <Style x:Key="RevisionTabItemStyle" TargetType="TabItem">
             <Setter Property="Foreground" Value="{StaticResource InkSoftBrush}" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Padding" Value="14,8" />
-            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="15,7" />
+            <Setter Property="Margin" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
@@ -27,76 +28,78 @@
                             <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabChrome" Property="Background" Value="{StaticResource PaperSoftBrush}" /><Setter Property="Foreground" Value="{StaticResource InkBrush}" /></Trigger>
-                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="TabChrome" Property="Background" Value="White" /><Setter TargetName="TabChrome" Property="BorderBrush" Value="{StaticResource LineStrongBrush}" /><Setter Property="Foreground" Value="{StaticResource InkBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabChrome" Property="Background" Value="#55FFFDF9" /><Setter Property="Foreground" Value="{StaticResource InkBrush}" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="TabChrome" Property="Background" Value="{StaticResource ElevatedCardBrush}" /><Setter TargetName="TabChrome" Property="BorderBrush" Value="#DDD6C9" /><Setter Property="Foreground" Value="{StaticResource InkBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
     </Window.Resources>
-    <Grid>
+    <Grid Background="{StaticResource WorkspaceVeilBrush}">
         <Grid.RowDefinitions><RowDefinition Height="82" /><RowDefinition Height="*" /><RowDefinition Height="64" /></Grid.RowDefinitions>
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
             <Grid>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="修订中心" FontSize="20" FontWeight="SemiBold" />
-                    <TextBlock x:Name="ChapterContextText" Margin="0,5,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                    <TextBlock Text="修订中心" FontFamily="{StaticResource SerifFontFamily}" FontSize="21" FontWeight="Bold" />
+                    <TextBlock x:Name="ChapterContextText" Margin="0,4,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="11" />
                 </StackPanel>
-                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,6" Background="{StaticResource TealSoftBrush}" CornerRadius="6">
-                    <TextBlock x:Name="RevisionSummaryText" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
+                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="11,6" Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1" CornerRadius="7">
+                    <TextBlock x:Name="RevisionSummaryText" Foreground="{StaticResource TealBrush}" FontSize="10.5" FontWeight="SemiBold" />
                 </Border>
             </Grid>
         </Border>
 
-        <TabControl x:Name="RevisionTabs" Grid.Row="1" Margin="20,16,20,12" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource RevisionTabItemStyle}" SelectionChanged="RevisionTabs_SelectionChanged">
+        <TabControl x:Name="RevisionTabs" Grid.Row="1" Margin="22,16,22,14" ItemContainerStyle="{StaticResource RevisionTabItemStyle}" SelectionChanged="RevisionTabs_SelectionChanged">
             <TabItem Header="批注与高亮">
-                <Grid Margin="0,14,0,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="300" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7" Padding="16">
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="304" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Border Background="{StaticResource ElevatedCardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <TextBlock Text="新建批注" FontSize="13" FontWeight="SemiBold" />
-                            <TextBlock Margin="0,6,0,0" Text="选择正文后记录修改意见" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
-                            <Border x:Name="SelectionQuoteBorder" Margin="0,14,0,0" Padding="11,9" Background="{StaticResource TealSoftBrush}" CornerRadius="5">
-                                <TextBlock x:Name="SelectionQuoteText" Foreground="{StaticResource TealBrush}" FontSize="10" TextWrapping="Wrap" MaxHeight="70" />
+                            <TextBlock Text="新建批注" FontSize="13.5" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,4,0,0" Text="选择正文后记录修改意见" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                            <Border x:Name="SelectionQuoteBorder" Margin="0,11,0,0" Padding="11,8" Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1" CornerRadius="8">
+                                <TextBlock x:Name="SelectionQuoteText" Foreground="{StaticResource TealBrush}" FontSize="11" FontWeight="Medium" TextWrapping="Wrap" MaxHeight="60" />
                             </Border>
-                            <TextBlock Margin="0,10,0,0" Text="批注内容" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                            <TextBox x:Name="AnnotationNoteBox" Margin="0,6,0,0" Height="82" Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
-                            <TextBlock Margin="0,10,0,0" Text="高亮颜色" Foreground="{StaticResource InkSoftBrush}" FontSize="10" FontWeight="SemiBold" />
-                            <ComboBox x:Name="AnnotationColorCombo" Margin="0,7,0,0" Height="36" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0">
-                                <ComboBoxItem Content="青绿色" Tag="Teal" /><ComboBoxItem Content="琥珀色" Tag="Amber" /><ComboBoxItem Content="红色" Tag="Accent" />
+                            <TextBlock Margin="0,10,0,0" Text="批注内容" Foreground="{StaticResource InkSoftBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                            <TextBox x:Name="AnnotationNoteBox" Margin="0,5,0,0" Height="74" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Top" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" />
+                            <TextBlock Margin="0,10,0,0" Text="高亮颜色" Foreground="{StaticResource InkSoftBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                            <ComboBox x:Name="AnnotationColorCombo" Margin="0,5,0,0" Height="36" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0">
+                                <ComboBoxItem Content="黛青色" Tag="Teal" /><ComboBoxItem Content="琥珀色" Tag="Amber" /><ComboBoxItem Content="朱砂红" Tag="Accent" />
                             </ComboBox>
-                            <Button x:Name="AddAnnotationButton" Margin="0,11,0,0" Height="36" Style="{StaticResource PrimaryButton}" Content="添加批注" Click="AddAnnotation_Click" />
-                            <TextBlock x:Name="AnnotationInputStatusText" Margin="0,6,0,0" Foreground="{StaticResource AccentBrush}" FontSize="9" TextWrapping="Wrap" />
+                            <Button x:Name="AddAnnotationButton" Margin="0,12,0,0" Height="36" Style="{StaticResource PrimaryButton}" Content="添加批注" Click="AddAnnotation_Click" />
+                            <TextBlock x:Name="AnnotationInputStatusText" Margin="0,6,0,0" Foreground="{StaticResource AccentBrush}" FontSize="10" TextWrapping="Wrap" />
                         </StackPanel>
+                        </ScrollViewer>
                     </Border>
 
                     <Grid Grid.Column="2">
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                         <Grid>
                             <StackPanel>
-                                <TextBlock Text="本章批注" FontSize="13" FontWeight="SemiBold" />
-                                <TextBlock x:Name="AnnotationCountText" Margin="0,5,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                                <TextBlock Text="本章批注" FontSize="14" FontWeight="SemiBold" />
+                                <TextBlock x:Name="AnnotationCountText" Margin="0,4,0,0" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
                             </StackPanel>
-                            <ComboBox x:Name="AnnotationFilterCombo" Width="128" Height="34" HorizontalAlignment="Right" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0" SelectionChanged="AnnotationFilter_SelectionChanged">
+                            <ComboBox x:Name="AnnotationFilterCombo" Width="130" Height="34" HorizontalAlignment="Right" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0" SelectionChanged="AnnotationFilter_SelectionChanged">
                                 <ComboBoxItem Content="待处理" Tag="Active" /><ComboBoxItem Content="全部批注" Tag="All" /><ComboBoxItem Content="已解决" Tag="Resolved" />
                             </ComboBox>
                         </Grid>
-                        <Grid Grid.Row="1" Margin="0,12,0,0">
+                        <Grid Grid.Row="1" Margin="0,14,0,0">
                             <ListBox x:Name="AnnotationList" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource RevisionListItemStyle}">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Margin="0,0,0,9" Padding="13,12" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7">
+                                        <Border Margin="0,0,0,10" Padding="15,13" Background="{StaticResource ElevatedCardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="11">
                                             <Grid>
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="5" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                 <Border Width="3" Background="{Binding AccentBrush}" CornerRadius="2" />
-                                                <StackPanel Grid.Column="1" Margin="11,0,14,0">
+                                                <StackPanel Grid.Column="1" Margin="12,0,14,0">
                                                     <Grid>
-                                                        <TextBlock Text="{Binding Quote}" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="42" />
-                                                        <TextBlock Text="{Binding StatusLabel}" HorizontalAlignment="Right" Foreground="{Binding AccentBrush}" FontSize="8" />
+                                                        <TextBlock Text="{Binding Quote}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="44" />
+                                                        <TextBlock Text="{Binding StatusLabel}" HorizontalAlignment="Right" Foreground="{Binding AccentBrush}" FontSize="10" FontWeight="SemiBold" />
                                                     </Grid>
-                                                    <TextBlock Margin="0,7,0,0" Text="{Binding Note}" Foreground="{StaticResource InkSoftBrush}" FontSize="10" LineHeight="16" TextWrapping="Wrap" />
-                                                    <TextBlock Margin="0,7,0,0" Text="{Binding Meta}" Foreground="{StaticResource InkFaintBrush}" FontSize="8" />
+                                                    <TextBlock Margin="0,7,0,0" Text="{Binding Note}" Foreground="{StaticResource InkSoftBrush}" FontSize="11.5" LineHeight="18" TextWrapping="Wrap" />
+                                                    <TextBlock Margin="0,8,0,0" Text="{Binding Meta}" Foreground="{StaticResource InkFaintBrush}" FontSize="9.5" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <Button Width="30" Height="30" Style="{StaticResource IconButton}" Tag="{Binding Id}" ToolTip="定位到正文" Click="LocateAnnotation_Click"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE721;" /></Button>
@@ -109,22 +112,22 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <TextBlock x:Name="AnnotationEmptyText" Text="当前筛选下没有批注" Foreground="{StaticResource InkFaintBrush}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                            <TextBlock x:Name="AnnotationEmptyText" Text="当前筛选下没有批注" Foreground="{StaticResource InkFaintBrush}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
                         </Grid>
                     </Grid>
                 </Grid>
             </TabItem>
 
             <TabItem Header="修订任务">
-                <Grid Margin="0,14,0,0">
+                <Grid Margin="0,16,0,0">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                    <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7" Padding="15">
+                    <Border Background="{StaticResource ElevatedCardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="12" Padding="16">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="220" /><ColumnDefinition Width="*" /><ColumnDefinition Width="130" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Text="任务标题" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
-                            <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="补充说明（可留空）" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
-                            <TextBlock Grid.Column="2" Margin="10,0,0,0" Text="优先级" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                            <TextBlock Text="任务标题" Foreground="{StaticResource InkSoftBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Margin="10,0,0,0" Text="补充说明（可留空）" Foreground="{StaticResource InkSoftBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="2" Margin="10,0,0,0" Text="优先级" Foreground="{StaticResource InkSoftBrush}" FontSize="10.5" FontWeight="SemiBold" />
                             <TextBox x:Name="TaskTitleBox" Grid.Row="1" Margin="0,6,0,0" Height="38" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" ToolTip="修订任务标题" />
                             <TextBox x:Name="TaskNoteBox" Grid.Row="1" Grid.Column="1" Margin="10,6,0,0" Height="38" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" ToolTip="任务备注，可留空" />
                             <ComboBox x:Name="TaskPriorityCombo" Grid.Row="1" Grid.Column="2" Margin="10,6,0,0" Height="38" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="1">
@@ -133,54 +136,54 @@
                             <Button Grid.Row="1" Grid.Column="3" Margin="10,6,0,0" Height="38" Padding="14,0" Style="{StaticResource PrimaryButton}" Content="添加任务" Click="AddTask_Click" />
                         </Grid>
                     </Border>
-                    <Grid Grid.Row="1" Margin="0,14,0,0">
-                        <Grid.RowDefinitions><RowDefinition Height="38" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                        <TextBlock x:Name="TaskCountText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Grid Grid.Row="1" Margin="0,16,0,0">
+                        <Grid.RowDefinitions><RowDefinition Height="40" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+                        <TextBlock x:Name="TaskCountText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
                         <ComboBox x:Name="TaskFilterCombo" Width="140" Height="34" HorizontalAlignment="Right" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0" SelectionChanged="TaskFilter_SelectionChanged">
                             <ComboBoxItem Content="待处理任务" Tag="Active" /><ComboBoxItem Content="全部任务" Tag="All" /><ComboBoxItem Content="已完成" Tag="Done" />
                         </ComboBox>
-                        <ListBox x:Name="TaskList" Grid.Row="1" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource RevisionListItemStyle}">
+                        <ListBox x:Name="TaskList" Grid.Row="1" Margin="0,6,0,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource RevisionListItemStyle}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Margin="0,0,0,9" Padding="14,12" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7">
+                                    <Border Margin="0,0,0,10" Padding="15,13" Background="{StaticResource ElevatedCardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="11">
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="5" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                             <Border Width="3" Background="{Binding AccentBrush}" CornerRadius="2" />
-                                            <StackPanel Grid.Column="1" Margin="11,0,16,0">
-                                                <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" /><Border Margin="9,-1,0,0" Padding="7,3" Background="{Binding SoftBrush}" CornerRadius="4"><TextBlock Text="{Binding StatusLabel}" Foreground="{Binding AccentBrush}" FontSize="8" /></Border></StackPanel>
-                                                <TextBlock Margin="0,7,0,0" Text="{Binding Note}" Foreground="{StaticResource InkSoftBrush}" FontSize="10" TextWrapping="Wrap" />
-                                                <TextBlock Margin="0,7,0,0" Text="{Binding Meta}" Foreground="{StaticResource InkFaintBrush}" FontSize="8" />
+                                            <StackPanel Grid.Column="1" Margin="12,0,16,0">
+                                                <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" /><Border Margin="9,0,0,0" Padding="8,2.5" Background="{Binding SoftBrush}" CornerRadius="5" VerticalAlignment="Center"><TextBlock Text="{Binding StatusLabel}" Foreground="{Binding AccentBrush}" FontSize="9.5" FontWeight="SemiBold" /></Border></StackPanel>
+                                                <TextBlock Margin="0,7,0,0" Text="{Binding Note}" Foreground="{StaticResource InkSoftBrush}" FontSize="11" TextWrapping="Wrap" />
+                                                <TextBlock Margin="0,7,0,0" Text="{Binding Meta}" Foreground="{StaticResource InkFaintBrush}" FontSize="9.5" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button Height="30" Padding="9,0" Style="{StaticResource SecondaryButton}" Tag="{Binding Id}" Content="{Binding NextActionLabel}" Click="AdvanceTask_Click" />
-                                                <Button Width="30" Height="30" Margin="5,0,0,0" Style="{StaticResource IconButton}" Tag="{Binding Id}" ToolTip="删除任务" Click="DeleteTask_Click"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE74D;" Foreground="{StaticResource AccentBrush}" /></Button>
+                                                <Button Height="32" Padding="11,0" Style="{StaticResource SecondaryButton}" Tag="{Binding Id}" Content="{Binding NextActionLabel}" Click="AdvanceTask_Click" />
+                                                <Button Width="32" Height="32" Margin="5,0,0,0" Style="{StaticResource IconButton}" Tag="{Binding Id}" ToolTip="删除任务" Click="DeleteTask_Click"><TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE74D;" Foreground="{StaticResource AccentBrush}" /></Button>
                                             </StackPanel>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock x:Name="TaskEmptyText" Grid.Row="1" Text="当前筛选下没有修订任务" Foreground="{StaticResource InkFaintBrush}" FontSize="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <TextBlock x:Name="TaskEmptyText" Grid.Row="1" Text="当前筛选下没有修订任务" Foreground="{StaticResource InkFaintBrush}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
                     </Grid>
                 </Grid>
             </TabItem>
 
             <TabItem Header="版本对比">
-                <Grid Margin="0,14,0,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="290" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                    <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7" Padding="15">
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="294" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <Border Background="{StaticResource ElevatedCardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="12" Padding="16">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                            <TextBlock Text="创建章节快照" FontSize="13" FontWeight="SemiBold" />
+                            <TextBlock Text="创建章节快照" FontSize="14" FontWeight="SemiBold" />
                             <TextBox x:Name="SnapshotNameBox" Grid.Row="1" Margin="0,12,0,0" Height="38" Style="{StaticResource FieldTextBox}" VerticalContentAlignment="Center" ToolTip="快照名称" />
                             <Button Grid.Row="2" Margin="0,10,0,12" Height="36" Style="{StaticResource PrimaryButton}" Content="保存当前版本" Click="CreateSnapshot_Click" />
                             <ListBox x:Name="SnapshotList" Grid.Row="3" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerStyle="{StaticResource RevisionListItemStyle}" SelectionChanged="SnapshotList_SelectionChanged">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Margin="0,0,0,8" Padding="12,10" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6">
+                                        <Border Margin="0,0,0,8" Padding="12,10" Background="{StaticResource SidebarSurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" />
-                                                <TextBlock Margin="0,5,0,0" Text="{Binding Meta}" Foreground="{StaticResource InkFaintBrush}" FontSize="8" />
+                                                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" />
+                                                <TextBlock Margin="0,4,0,0" Text="{Binding Meta}" Foreground="{StaticResource InkFaintBrush}" FontSize="9.5" />
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -191,29 +194,29 @@
 
                     <Grid Grid.Column="2">
                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                        <TextBlock Text="与当前正文对比" FontSize="13" FontWeight="SemiBold" />
-                        <TextBlock x:Name="SnapshotSummaryText" Grid.Row="1" Margin="0,7,0,11" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
+                        <TextBlock Text="与当前正文对比" FontSize="14" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SnapshotSummaryText" Grid.Row="1" Margin="0,6,0,12" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" TextWrapping="Wrap" />
                         <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
-                            <Border Background="#FFF5F3" BorderBrush="#F0D0CA" BorderThickness="1" CornerRadius="7" Padding="13">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="快照中删除 / 替换的内容" Foreground="{StaticResource AccentBrush}" FontSize="10" FontWeight="SemiBold" /><ScrollViewer Grid.Row="1" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="SnapshotRemovedText" TextWrapping="Wrap" FontSize="11" LineHeight="18" /></ScrollViewer></Grid>
+                            <Border Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14">
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="快照中删除 / 替换的内容" Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="SemiBold" /><ScrollViewer Grid.Row="1" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="SnapshotRemovedText" TextWrapping="Wrap" FontSize="12" LineHeight="20" /></ScrollViewer></Grid>
                             </Border>
-                            <Border Grid.Column="2" Background="{StaticResource TealSoftBrush}" BorderBrush="#C9E3DD" BorderThickness="1" CornerRadius="7" Padding="13">
-                                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="当前正文新增 / 替换的内容" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" /><ScrollViewer Grid.Row="1" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="SnapshotAddedText" TextWrapping="Wrap" FontSize="11" LineHeight="18" /></ScrollViewer></Grid>
+                            <Border Grid.Column="2" Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14">
+                                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions><TextBlock Text="当前正文新增 / 替换的内容" Foreground="{StaticResource TealBrush}" FontSize="11" FontWeight="SemiBold" /><ScrollViewer Grid.Row="1" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="SnapshotAddedText" TextWrapping="Wrap" FontSize="12" LineHeight="20" /></ScrollViewer></Grid>
                             </Border>
                         </Grid>
-                        <StackPanel Grid.Row="3" Margin="0,12,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="DeleteSnapshotButton" Height="34" Padding="11,0" Style="{StaticResource SecondaryButton}" Content="删除快照" IsEnabled="False" Click="DeleteSnapshot_Click" />
-                            <Button x:Name="RestoreSnapshotButton" Margin="8,0,0,0" Height="34" Padding="13,0" Style="{StaticResource PrimaryButton}" Content="恢复此快照" IsEnabled="False" Click="RestoreSnapshot_Click" />
+                        <StackPanel Grid.Row="3" Margin="0,14,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="DeleteSnapshotButton" Height="34" Padding="12,0" Style="{StaticResource SecondaryButton}" Content="删除快照" IsEnabled="False" Click="DeleteSnapshot_Click" />
+                            <Button x:Name="RestoreSnapshotButton" Margin="8,0,0,0" Height="34" Padding="14,0" Style="{StaticResource PrimaryButton}" Content="恢复此快照" IsEnabled="False" Click="RestoreSnapshot_Click" />
                         </StackPanel>
                     </Grid>
                 </Grid>
             </TabItem>
         </TabControl>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
+        <Border Grid.Row="2" Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="24,0">
             <Grid>
-                <TextBlock x:Name="WindowStatusText" VerticalAlignment="Center" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
+                <TextBlock x:Name="WindowStatusText" VerticalAlignment="Center" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
                 <Button Width="90" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}" Content="关闭" IsCancel="True" />
             </Grid>
         </Border>

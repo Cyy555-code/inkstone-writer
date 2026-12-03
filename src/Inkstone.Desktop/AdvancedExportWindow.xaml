@@ -5,28 +5,28 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="84" /><RowDefinition Height="*" /><RowDefinition Height="68" /></Grid.RowDefinitions>
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
             <Grid>
-                <StackPanel VerticalAlignment="Center"><TextBlock Text="高级导出" FontSize="20" FontWeight="SemiBold" /><TextBlock Margin="0,5,0,0" Text="选择稿件范围、格式和附加内容。" Foreground="{StaticResource InkFaintBrush}" FontSize="10" /></StackPanel>
+                <StackPanel VerticalAlignment="Center"><TextBlock Text="高级导出" FontFamily="{StaticResource SerifFontFamily}" FontSize="21" FontWeight="Bold" /><TextBlock Margin="0,4,0,0" Text="选择稿件范围、格式和附加内容。" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" /></StackPanel>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,6" Background="{StaticResource TealSoftBrush}" CornerRadius="6"><TextBlock x:Name="ExportSummaryText" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" /></Border>
             </Grid>
         </Border>
         <Grid Grid.Row="1" Margin="20">
             <Grid.ColumnDefinitions><ColumnDefinition Width="275" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="0,0,4,0">
-                <Border Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                <Border Padding="16" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                     <StackPanel>
                         <TextBlock Text="文件格式" FontSize="12" FontWeight="SemiBold" />
                         <ComboBox x:Name="FormatCombo" Margin="0,10,0,0" Height="38" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="2" SelectionChanged="Option_Changed">
-                            <ComboBoxItem Content="纯文本 (.txt)" Tag="PlainText" /><ComboBoxItem Content="Markdown (.md)" Tag="Markdown" /><ComboBoxItem Content="Word 文档 (.docx)" Tag="Docx" /><ComboBoxItem Content="电子书 (.epub)" Tag="Epub" /><ComboBoxItem Content="出版 PDF (.pdf)" Tag="Pdf" />
+                            <ComboBoxItem Content="纯文本 (.txt)" Tag="PlainText" /><ComboBoxItem Content="Markdown (.md)" Tag="Markdown" /><ComboBoxItem Content="Word 文档 (.docx)" Tag="Docx" /><ComboBoxItem Content="电子书 (.epub)" Tag="Epub" /><ComboBoxItem x:Name="PdfFormatItem" Content="出版 PDF (.pdf)" Tag="Pdf" /><ComboBoxItem x:Name="FountainFormatItem" Content="Fountain 剧本 (.fountain)" Tag="Fountain" Visibility="Collapsed" />
                         </ComboBox>
                         <TextBlock Margin="0,16,0,0" Text="导出范围" FontSize="12" FontWeight="SemiBold" />
                         <ComboBox x:Name="ScopeCombo" Margin="0,10,0,0" Height="38" Style="{StaticResource ProjectComboBoxStyle}" SelectedIndex="0" SelectionChanged="Scope_Changed">
-                            <ComboBoxItem Content="整本小说" Tag="EntireBook" /><ComboBoxItem Content="选择分卷" Tag="SelectedVolumes" /><ComboBoxItem Content="选择章节" Tag="SelectedChapters" />
+                            <ComboBoxItem x:Name="WholeWorkScopeItem" Content="整本小说" Tag="EntireBook" /><ComboBoxItem x:Name="ContainerScopeItem" Content="选择分卷" Tag="SelectedVolumes" /><ComboBoxItem x:Name="UnitScopeItem" Content="选择章节" Tag="SelectedChapters" />
                         </ComboBox>
                     </StackPanel>
                 </Border>
-                <Border Margin="0,14,0,0" Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                <Border Margin="0,14,0,0" Padding="16" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                     <StackPanel>
                         <TextBlock Text="包含内容" FontSize="12" FontWeight="SemiBold" />
                         <CheckBox x:Name="IncludeTitleCheckBox" Margin="0,13,0,5" Content="作品标题" IsChecked="True" Click="Option_Changed" />
@@ -37,7 +37,7 @@
                         <CheckBox x:Name="IncludeEmptyCheckBox" Margin="0,5" Content="空白章节" Click="Option_Changed" />
                     </StackPanel>
                 </Border>
-                <Border x:Name="PublishingOptionsPanel" Margin="0,14,0,0" Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Visibility="Collapsed">
+                <Border x:Name="PublishingOptionsPanel" Margin="0,14,0,0" Padding="16" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13" Visibility="Collapsed">
                     <StackPanel>
                         <TextBlock Text="出版排版" FontSize="12" FontWeight="SemiBold" />
                         <CheckBox x:Name="IncludeTitlePageCheckBox" Margin="0,13,0,5" Content="扉页与封面" IsChecked="True" Click="Option_Changed" />
@@ -48,16 +48,32 @@
                     </StackPanel>
                 </Border>
             </StackPanel></ScrollViewer>
-            <Border Grid.Column="2" Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+            <Border Grid.Column="2" Padding="16" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                 <Grid><Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Grid><StackPanel><TextBlock x:Name="SelectionTitleText" Text="稿件预览" FontSize="12" FontWeight="SemiBold" /><TextBlock x:Name="SelectionHintText" Margin="0,5,0,0" Text="整本小说将按当前章节顺序导出" Foreground="{StaticResource InkFaintBrush}" FontSize="9" /></StackPanel><Button x:Name="ToggleAllButton" HorizontalAlignment="Right" Height="30" Padding="9,0" Style="{StaticResource SecondaryButton}" Content="全选" Visibility="Collapsed" Click="ToggleAll_Click" /></Grid>
                     <ListBox x:Name="SelectionList" Grid.Row="1" Margin="0,12,0,0" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                        <ListBox.ItemTemplate><DataTemplate><Border Margin="0,0,0,7" Padding="10,8" Background="{StaticResource PaperSoftBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="6"><CheckBox Content="{Binding Title}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Click="SelectionItem_Click" /></Border></DataTemplate></ListBox.ItemTemplate>
+                        <ListBox.Template>
+                            <ControlTemplate TargetType="ListBox">
+                                <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ListBox.Template>
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0" />
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate><DataTemplate><Border Margin="0,0,0,7" Padding="11,9" Background="{StaticResource ElevatedCardBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8"><CheckBox Content="{Binding Title}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Click="SelectionItem_Click" /></Border></DataTemplate></ListBox.ItemTemplate>
                     </ListBox>
                 </Grid>
             </Border>
         </Grid>
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="20,0">
+        <Border Grid.Row="2" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="0,1,0,0" Padding="20,0">
             <Grid><TextBlock x:Name="StatusText" Foreground="{StaticResource AccentBrush}" FontSize="10" VerticalAlignment="Center" /><StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"><Button Width="86" Style="{StaticResource SecondaryButton}" Content="取消" IsCancel="True" /><Button x:Name="ContinueButton" Width="126" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Content="选择保存位置" Click="Continue_Click" /></StackPanel></Grid>
         </Border>
     </Grid>

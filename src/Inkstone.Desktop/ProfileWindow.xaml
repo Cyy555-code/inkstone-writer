@@ -2,22 +2,22 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="本地身份" Width="500" Height="585" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="White">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource CanvasBrush}">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="86" /><RowDefinition Height="*" /><RowDefinition Height="66" /></Grid.RowDefinitions>
 
-        <Border Padding="22,0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+        <Border Padding="24,0" Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="58" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Border Width="46" Height="46" HorizontalAlignment="Left" CornerRadius="8"
-                        Background="{StaticResource TealSoftBrush}" BorderBrush="#C9E3DD" BorderThickness="1">
+                <Border Width="46" Height="46" HorizontalAlignment="Left" CornerRadius="10"
+                        Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1">
                     <TextBlock x:Name="AvatarInitialText" HorizontalAlignment="Center" VerticalAlignment="Center"
                                Foreground="{StaticResource TealBrush}" FontSize="18" FontWeight="SemiBold" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock x:Name="ProfileNameText" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,4,0,0" Text="本地身份 · 仅在此设备有效"
-                               Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                    <TextBlock x:Name="ProfileNameText" FontFamily="{StaticResource SerifFontFamily}" FontSize="19" FontWeight="Bold" />
+                    <TextBlock Margin="0,3,0,0" Text="本地身份 · 仅在此设备有效"
+                               Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
                 </StackPanel>
             </Grid>
         </Border>

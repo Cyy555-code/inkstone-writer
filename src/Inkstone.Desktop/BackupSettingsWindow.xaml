@@ -29,11 +29,11 @@
     </Window.Resources>
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="92" /><RowDefinition Height="*" /><RowDefinition Height="72" /></Grid.RowDefinitions>
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
             <Grid>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="备份与网盘" FontSize="21" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,6,0,0" Text="本地版本始终优先保存；网盘直连凭据仅进入 Windows 凭据管理器。" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                    <TextBlock Text="备份与网盘" FontFamily="{StaticResource SerifFontFamily}" FontSize="22" FontWeight="Bold" />
+                    <TextBlock Margin="0,5,0,0" Text="本地版本始终优先保存；网盘直连凭据仅进入 Windows 凭据管理器。" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
                 </StackPanel>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="11,7" Background="{StaticResource TealSoftBrush}" CornerRadius="6">
                     <StackPanel Orientation="Horizontal">
@@ -50,7 +50,7 @@
 
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,4,0">
-                    <Border Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                    <Border Padding="16" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                             <Border Width="36" Height="36" Background="{StaticResource TealSoftBrush}" CornerRadius="7" VerticalAlignment="Top">
@@ -64,7 +64,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Margin="0,12,0,0" Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                    <Border Margin="0,12,0,0" Padding="16" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                         <StackPanel>
                             <TextBlock Text="备份文件夹" FontSize="12" FontWeight="SemiBold" />
                             <Grid Margin="0,10,0,0">
@@ -84,14 +84,14 @@
 
                     <Grid Margin="0,12,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
-                        <Border Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                        <Border Padding="15" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                             <StackPanel>
                                 <TextBlock Text="保留版本" FontSize="11" FontWeight="SemiBold" />
                                 <TextBox x:Name="RetentionBox" Margin="0,9,0,0" Height="38" Width="96" HorizontalAlignment="Left" Padding="10,6" TextAlignment="Center" MaxLength="3" Style="{StaticResource FieldTextBox}" />
                                 <TextBlock Margin="0,7,0,0" Text="最近 3 到 500 个完整书库版本" Foreground="{StaticResource InkFaintBrush}" FontSize="9" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="2" Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                        <Border Grid.Column="2" Padding="15" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                             <StackPanel>
                                 <TextBlock Text="迁移旧版本" FontSize="11" FontWeight="SemiBold" />
                                 <CheckBox x:Name="CopyExistingCheckBox" Margin="0,11,0,0" Content="复制到新位置" IsChecked="True" />
@@ -104,7 +104,7 @@
 
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,4,0">
-                    <Border Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                    <Border Padding="15" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                         <StackPanel>
                             <Grid>
                                 <StackPanel>
@@ -138,7 +138,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Margin="0,12,0,0" Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+                    <Border Margin="0,12,0,0" Padding="15" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                         <StackPanel>
                             <Grid>
                                 <StackPanel>
@@ -234,7 +234,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Margin="0,12,0,0" Padding="15" Background="{StaticResource TealSoftBrush}" BorderBrush="#BFDAD4" BorderThickness="1" CornerRadius="8">
+                    <Border Margin="0,12,0,0" Padding="15" Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1" CornerRadius="9">
                         <StackPanel>
                             <TextBlock Text="同步边界" FontSize="11" FontWeight="SemiBold" />
                             <TextBlock Margin="0,8,0,0" Text="砚台始终先创建本机完整版本，再异步上传。断网不会影响正文保存；从云端恢复前仍会创建本机安全版本。" Foreground="{StaticResource TealBrush}" FontSize="9" LineHeight="16" TextWrapping="Wrap" />
@@ -244,7 +244,7 @@
             </ScrollViewer>
         </Grid>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
+        <Border Grid.Row="2" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="0,1,0,0" Padding="22,0">
             <Grid>
                 <TextBlock x:Name="StatusText" MaxWidth="520" Foreground="{StaticResource AccentBrush}" FontSize="10" VerticalAlignment="Center" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

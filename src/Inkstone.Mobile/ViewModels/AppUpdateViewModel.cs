@@ -418,7 +418,7 @@ public partial class AppUpdateViewModel(
     }
 
     private static string GetUpdateDirectory() =>
-        Path.Combine(FileSystem.CacheDirectory, "Updates");
+        MobileCache.GetDirectory(MobileCache.Updates);
 
     private static string GetPackageFileName(AppUpdateManifest manifest) =>
         $"Inkstone-Android-{SafeVersion(manifest.Version)}.apk";

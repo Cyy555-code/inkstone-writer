@@ -11,11 +11,11 @@
             <RowDefinition Height="70" />
         </Grid.RowDefinitions>
 
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
             <Grid>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="设备同步" FontSize="20" FontWeight="SemiBold" />
-                    <TextBlock Margin="0,5,0,0" Text="通过同步包在桌面端与 Android 端之间传递完整书库" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
+                    <TextBlock Text="设备同步" FontFamily="{StaticResource SerifFontFamily}" FontSize="21" FontWeight="Bold" />
+                    <TextBlock Margin="0,4,0,0" Text="通过同步包在桌面端与 Android 端之间传递完整书库" Foreground="{StaticResource InkFaintBrush}" FontSize="10.5" />
                 </StackPanel>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Center" Padding="10,6" Background="{StaticResource TealSoftBrush}" CornerRadius="6">
                     <TextBlock Text="设备设置保持本机" Foreground="{StaticResource TealBrush}" FontSize="10" FontWeight="SemiBold" />
@@ -41,7 +41,7 @@
                     </Button>
                 </Grid>
 
-                <Border x:Name="PreviewPanel" Margin="0,16,0,0" Padding="16" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" Visibility="Collapsed">
+                <Border x:Name="PreviewPanel" Margin="0,16,0,0" Padding="16" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13" Visibility="Collapsed">
                     <StackPanel>
                         <Grid>
                             <StackPanel>
@@ -71,7 +71,7 @@
                     </StackPanel>
                 </Border>
 
-                <Border x:Name="PredictionPanel" Margin="0,12,0,0" Padding="15,13" Background="{StaticResource TealSoftBrush}" BorderBrush="#C9E3DD" BorderThickness="1" CornerRadius="7" Visibility="Collapsed">
+                <Border x:Name="PredictionPanel" Margin="0,12,0,0" Padding="15,13" Background="{StaticResource TealSoftBrush}" BorderBrush="{StaticResource TealBorderBrush}" BorderThickness="1" CornerRadius="9" Visibility="Collapsed">
                     <StackPanel>
                         <TextBlock x:Name="PredictionTitleText" Foreground="{StaticResource TealBrush}" FontSize="12" FontWeight="SemiBold" />
                         <TextBlock x:Name="PredictionDetailText" Margin="0,6,0,0" Foreground="{StaticResource InkSoftBrush}" FontSize="10" TextWrapping="Wrap" LineHeight="17" />
@@ -91,7 +91,7 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
+        <Border Grid.Row="2" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="0,1,0,0" Padding="22,0">
             <Grid>
                 <ProgressBar x:Name="BusyProgress" Width="150" Height="3" HorizontalAlignment="Left" VerticalAlignment="Center" IsIndeterminate="True" Visibility="Collapsed" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

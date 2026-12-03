@@ -1,6 +1,6 @@
-# 砚台 · 原生小说写作软件
+# 砚台 · 原生文本创作平台
 
-“砚台”现在是原生 Windows 桌面程序，不使用浏览器、不启动 Web 服务，也不监听本机端口。
+“砚台”是原生 Windows 桌面程序，无需通过浏览器访问，不启动 Web 服务，也不监听本机端口。番茄发布助手使用应用内 WebView2 登录作者后台。
 
 版本变化见 [`CHANGELOG.md`](CHANGELOG.md)。
 
@@ -16,6 +16,7 @@ dist\Inkstone\Inkstone.exe
 
 ## 功能
 
+- 多类型文本创作项目：小说、影视 / 短剧剧本、舞台剧 / 广播剧、短篇小说和非虚构文章共用作品管理、搜索、修订、备份与 AI 基础能力；剧本项目支持场次模板、格式快捷插入和 Fountain 导出
 - 原生 Windows 章节管理和正文编辑器
 - 无服务器本地身份：首次设置后自动进入写作页，顶部用户入口可查看 ID、创建时间并修改昵称
 - 550 毫秒防抖自动保存
@@ -54,7 +55,8 @@ dist\Inkstone\Inkstone.exe
 - TXT、Markdown、DOCX 稿件导入：自动识别编码、分卷和章节，可选择创建新小说、加入当前小说的指定分卷，或追加/覆盖当前章节正文
 - TXT、Markdown、DOCX、EPUB 和出版 PDF 高级导出，支持分卷/章节范围和附加规划内容
 - A4 出版预览与 Windows 原生打印，支持封面扉页、版权页、章节题图、页眉页码和中文标点换行禁则
-- 可扩展的小说平台发布中心；内置番茄、起点、晋江、纵横、17K、Royal Road、Wattpad、Scribble Hub、Tapas 和 Webnovel，支持自定义平台、规则校验、规范稿预览、标题/正文复制、官方作者后台跳转和本地发布状态追踪
+- 可扩展的小说平台发布中心；内置番茄、起点、晋江、纵横、17K、Royal Road、Wattpad、Scribble Hub、Tapas 和 Webnovel，支持自定义平台、规则校验、规范稿预览、标题/正文复制和本地发布状态追踪
+- 番茄发布中心以单一主按钮完成账号连接和一键填稿；复制、准备等低频操作收进“更多操作”，发布记录默认折叠。填稿脚本只写入章节标题与正文，发布前由作者在番茄页面确认
 - JSON 项目备份
 - 应用内更新中心：Windows 与 Android 均支持版本检查、更新日志、下载进度、SHA-256 校验和系统安装引导
 
@@ -64,11 +66,13 @@ dist\Inkstone\Inkstone.exe
 %LOCALAPPDATA%\Inkstone
 ```
 
-该目录与程序安装目录相互独立。本地身份保存在 `%LOCALAPPDATA%\Inkstone\profile.json`，编辑偏好、更新设置、备份设置、云备份设置、平台发布状态和自定义平台分别保存在 `editor-preferences.json`、`update-config.json`、`backup-settings.json`、`cloud-backup-settings.json`、`publishing-state.json`、`publishing-platforms.json`。新版本使用 `%LOCALAPPDATA%\Inkstone\Workspace` 保存增量工作区，写作冲刺与热力图、Token 统计和 AI 任务分别保存在其中的 `writing-stats.json`、`ai-usage.json`、`ai-tasks.json`，作品级审校设置与创作规划分别保存在 `review-settings.json`、`planning.json`，系列元数据、共享资料和关系独立保存在 `series` 目录。自动历史版本默认保存在 `%LOCALAPPDATA%\Inkstone\Backups`，也可改为网盘客户端同步目录，或通过 OneDrive / WebDAV API 异步上传；旧 `library.json` 会保留用于回滚。AI 密钥、OneDrive 刷新令牌和 WebDAV 登录凭据由 Windows 凭据管理器单独保存，平台密码、Cookie 和登录状态也不会写入作品或发布配置文件。覆盖升级或卸载程序时不会删除这些数据，重新安装后会自动读取原有内容。
+该目录与程序安装目录相互独立。本地身份保存在 `%LOCALAPPDATA%\Inkstone\profile.json`，编辑偏好、更新设置、备份设置、云备份设置、平台发布状态、自定义平台和浏览器账号备注分别保存在 `editor-preferences.json`、`update-config.json`、`backup-settings.json`、`cloud-backup-settings.json`、`publishing-state.json`、`publishing-platforms.json`、`publishing-browser-accounts.json`。番茄 WebView2 登录会话保存在本机 `%LOCALAPPDATA%\Inkstone\BrowserProfiles\Fanqie`，不进入小说、发布配置或备份文件。新版本使用 `%LOCALAPPDATA%\Inkstone\Workspace` 保存增量工作区，写作冲刺与热力图、Token 统计和 AI 任务分别保存在其中的 `writing-stats.json`、`ai-usage.json`、`ai-tasks.json`，作品级审校设置与创作规划分别保存在 `review-settings.json`、`planning.json`，系列元数据、共享资料和关系独立保存在 `series` 目录。自动历史版本默认保存在 `%LOCALAPPDATA%\Inkstone\Backups`，也可改为网盘客户端同步目录，或通过 OneDrive / WebDAV API 异步上传；旧 `library.json` 会保留用于回滚。AI 密钥、OneDrive 刷新令牌和 WebDAV 登录凭据由 Windows 凭据管理器单独保存；砚台不会读取番茄密码或 Cookie。覆盖升级或卸载程序时不会删除这些数据，重新安装后会自动读取原有内容。
 
-起点、晋江及多数国内外小说网站没有面向普通作者开放的章节发布 API，因此当前采用辅助发布：在砚台内校验并复制规范稿，再打开官方作者后台完成最终提交。取得平台正式授权后可以增加官方 API 适配器，现有作品映射和章节发布状态无需迁移。详细范围见 [`docs/PUBLISHING_PLATFORMS.md`](docs/PUBLISHING_PLATFORMS.md)。
+起点、晋江及多数国内外小说网站没有面向普通作者开放的章节发布 API，因此当前采用辅助发布。番茄支持复用砚台内嵌浏览器中的登录会话并自动填入章节稿件；其他平台可复制规范稿后在官方后台提交。最终发布始终由作者在平台页面检查并确认。详细范围见 [`docs/PUBLISHING_PLATFORMS.md`](docs/PUBLISHING_PLATFORMS.md)。
 
 ## Windows 安装包
+
+Windows x64 安装版和便携版可从 [砚台 Releases](https://github.com/Cyy555-code/Inkstone/releases/latest) 下载。
 
 安装 Inno Setup 6 或 7 后，在项目目录运行：
 
@@ -81,13 +85,13 @@ dist\Inkstone\Inkstone.exe
 当前安装包：
 
 ```text
-dist\installer\Inkstone-Setup-1.10.0-win-x64.exe
+dist\installer\Inkstone-Setup-1.11.0-win-x64.exe
 ```
 
 免安装版：
 
 ```text
-dist\portable\Inkstone-1.10.0-win-x64-portable.zip
+dist\portable\Inkstone-1.11.0-win-x64-portable.zip
 ```
 
 AI 密钥不会进入作品备份或源代码。

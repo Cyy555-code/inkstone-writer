@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')]
-    [string]$Version = '1.10.0',
+    [string]$Version = '1.11.0',
     [switch]$SkipTests,
     [switch]$SkipPublish,
     [switch]$FrameworkDependent,
@@ -15,7 +15,7 @@ param(
     [string]$InstallerDownloadUrl = '',
     [ValidatePattern('^\d+\.\d+\.\d+(\.\d+)?$')]
     [string]$MinimumSupportedVersion = '1.4.0',
-    [string]$ReleaseNotes = 'Novel platform publishing, manuscript import, and cloud backup.',
+    [string]$ReleaseNotes = 'Multiple writing formats, Fountain export, Fanqie manuscript filling, and a refreshed workspace.',
     [string]$ReleaseNotesFile = '',
     [switch]$RequireSigned
 )
@@ -33,6 +33,32 @@ $testProject = Join-Path $projectRoot 'src\Inkstone.Core.Tests\Inkstone.Core.Tes
 $nugetConfig = Join-Path $projectRoot 'NuGet.Config'
 $publishDirectory = Join-Path $projectRoot 'artifacts\publish\win-x64'
 $installerScript = Join-Path $projectRoot 'installer\Inkstone.iss'
+
+function Reset-GeneratedDirectory {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+        [Parameter(Mandatory)]
+        [string]$ExpectedRelativePath
+    )
+
+    $expectedPath = [System.IO.Path]::GetFullPath((Join-Path $projectRoot $ExpectedRelativePath))
+    $resolvedPath = [System.IO.Path]::GetFullPath($Path)
+    if (-not [string]::Equals($resolvedPath.TrimEnd('\\'), $expectedPath.TrimEnd('\\'), [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing to clean an unexpected generated directory: $resolvedPath"
+    }
+
+    if (Test-Path -LiteralPath $resolvedPath) {
+        $existing = Get-Item -LiteralPath $resolvedPath -Force
+        if (-not $existing.PSIsContainer -or ($existing.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
+            throw "Refusing to clean a non-directory or linked generated path: $resolvedPath"
+        }
+
+        Remove-Item -LiteralPath $resolvedPath -Recurse -Force
+    }
+
+    New-Item -ItemType Directory -Path $resolvedPath -Force | Out-Null
+}
 
 if (-not [string]::IsNullOrWhiteSpace($ReleaseNotesFile)) {
     $resolvedReleaseNotesFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReleaseNotesFile)
@@ -179,6 +205,8 @@ if (-not $SkipPublish) {
 
     dotnet restore $desktopProject -r win-x64 --configfile $nugetConfig
     if ($LASTEXITCODE -ne 0) { throw 'Desktop project restore failed.' }
+
+    Reset-GeneratedDirectory -Path $publishDirectory -ExpectedRelativePath 'artifacts\publish\win-x64'
 
     $publishArguments = @(
         'publish', $desktopProject,

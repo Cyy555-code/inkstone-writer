@@ -23,12 +23,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="#F2F5F2" />
+                                <Setter TargetName="Chrome" Property="Background" Value="{StaticResource PaperSoftBrush}" />
                                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource LineBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Chrome" Property="Background" Value="{StaticResource TealSoftBrush}" />
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="#C5DED8" />
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource TealBorderBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -51,7 +51,7 @@
             <RowDefinition Height="60" />
         </Grid.RowDefinitions>
 
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="24,0">
+        <Border Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="0,0,0,1" Padding="24,0">
             <Grid>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="管理发布平台" FontSize="20" FontWeight="SemiBold" />
@@ -71,7 +71,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Padding="15" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+            <Border Padding="15" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -120,7 +120,7 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Column="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+            <Border Grid.Column="2" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="68" />
@@ -222,7 +222,7 @@
             </Border>
         </Grid>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="22,0">
+        <Border Grid.Row="2" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="0,1,0,0" Padding="22,0">
             <Grid>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <ProgressBar x:Name="BusyProgress" Width="68" Height="3" Margin="0,0,11,0"

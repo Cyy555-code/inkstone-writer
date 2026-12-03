@@ -13,14 +13,25 @@
             <Setter Property="Height" Value="36" />
             <Setter Property="MinWidth" Value="112" />
         </Style>
-        <Style x:Key="SurfaceTab" TargetType="RadioButton" BasedOn="{StaticResource NavButton}">
-            <Setter Property="Height" Value="34" />
-            <Setter Property="MinWidth" Value="76" />
+        <Style x:Key="SurfaceTab" TargetType="RadioButton" BasedOn="{StaticResource SubTabButton}">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinWidth" Value="72" />
         </Style>
         <Style x:Key="FlatList" TargetType="ListBox">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter /></ControlTemplate></Setter.Value></Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
         </Style>
         <DataTemplate x:Key="SeriesTemplate">
             <Border x:Name="Chrome" Margin="0,0,0,5" Padding="10,9" Background="Transparent" CornerRadius="7">
@@ -40,12 +51,12 @@
                     <Setter TargetName="Chrome" Property="Background" Value="{StaticResource TealSoftBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBoxItem}, Path=IsMouseOver}" Value="True">
-                    <Setter TargetName="Chrome" Property="Background" Value="#F0F4F1" />
+                    <Setter TargetName="Chrome" Property="Background" Value="{StaticResource PaperSoftBrush}" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
         <DataTemplate x:Key="KnowledgeTemplate">
-            <Border x:Name="Chrome" Margin="0,0,0,7" Padding="10" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7" RenderTransformOrigin="0.5,0.5">
+            <Border x:Name="Chrome" Margin="0,0,0,7" Padding="10" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13" RenderTransformOrigin="0.5,0.5">
                 <Border.RenderTransform><TranslateTransform Y="0" /></Border.RenderTransform>
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
@@ -95,15 +106,15 @@
     <Grid Background="{StaticResource CanvasBrush}">
         <Grid.RowDefinitions><RowDefinition Height="66" /><RowDefinition Height="*" /><RowDefinition Height="38" /></Grid.RowDefinitions>
 
-        <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+        <Border Background="{StaticResource TopBarBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
             <Grid Margin="18,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="36" Height="36" CornerRadius="8" Background="{StaticResource InkBrush}">
-                        <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8F1;" Foreground="White" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Border Width="36" Height="36" CornerRadius="9" Background="{StaticResource PrimaryActionBrush}">
+                        <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xE8F1;" Foreground="#FAF7F2" FontSize="15.5" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="系列资料库" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="系列资料库" FontFamily="{StaticResource SerifFontFamily}" FontSize="17" FontWeight="Bold" />
                         <TextBlock x:Name="HeaderMetaText" Margin="0,3,0,0" Text="跨作品共享人物、地点与世界规则" Foreground="{StaticResource InkFaintBrush}" FontSize="9" />
                     </StackPanel>
                 </StackPanel>
@@ -122,7 +133,7 @@
                 <ColumnDefinition Width="*" MinWidth="270" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8">
+            <Border Grid.Column="0" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                 <Grid Margin="12">
                     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition x:Name="SeriesListRow" Height="150" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Grid>
@@ -190,7 +201,7 @@
                             <TextBlock Margin="0,8,0,0" Text="还没有符合条件的资料" Foreground="{StaticResource InkFaintBrush}" FontSize="10" />
                         </StackPanel>
                     </Grid>
-                    <Border Grid.Row="3" Margin="0,9,0,0" Padding="9" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="7">
+                    <Border Grid.Row="3" Margin="0,9,0,0" Padding="9" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13">
                         <StackPanel>
                             <TextBlock Text="从当前作品提升" Style="{StaticResource SectionCaption}" />
                             <Grid Margin="0,6,0,0">
@@ -205,7 +216,7 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Column="4" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+            <Border Grid.Column="4" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1" CornerRadius="13" ClipToBounds="True">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="54" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                     <Grid Margin="14,0">
@@ -332,7 +343,7 @@
             </Border>
         </Grid>
 
-        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="2" Background="{StaticResource GlassSurfaceBrush}" BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="0,1,0,0">
             <Grid Margin="16,0">
                 <TextBlock x:Name="WindowStatusText" Text="所有修改会随书库自动保存" Foreground="{StaticResource InkFaintBrush}" FontSize="9" VerticalAlignment="Center" />
                 <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource InkFaintBrush}" FontSize="9" Text="系列资料独立保存在本地工作区" />
